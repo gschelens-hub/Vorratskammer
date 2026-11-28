@@ -1,8 +1,8 @@
 // 552 – Service Worker (gleiches Muster wie der Abwesenheitsplaner).
 // Bei jeder neuen Version CACHE hochzählen und version.txt anpassen.
-const CACHE = '552-v20';
+const CACHE = '552-v21';
 const ASSETS = [
-  './index.html', './styles.css', './app.js', './data.js', './logic.js', './config.js', './dogs.js', './zitate.js',
+  './index.html', './styles.css', './app.js', './data.js', './logic.js', './config.js', './dogs.js', './zitate.js', './scenes.js',
   './icon-192.png', './icon-512.png', './icon-512-maskable.png', './icon-180.png', './favicon-32.png', './manifest.json', './version.txt',
 ];
 // Datenbank-Bibliothek: nach dem ersten Laden aus dem Cache, damit die App auch startet, wenn das CDN hakt

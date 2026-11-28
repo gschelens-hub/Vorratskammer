@@ -1,6 +1,7 @@
 // 552 – Zimmer-App
 import { BASKET, basketSvg, DOGS, dogPreviewSvg } from './dogs.js';
 import { ZITATE } from './zitate.js';
+import { renderScene, SCENES } from './scenes.js';
 import { db, DbError, isDemo, LS, newMemberId, newRoomCode, setActor } from './data.js';
 import {
   addDays,
@@ -1161,6 +1162,7 @@ const CFG_DEFAULT = {
   kreditnext: { on: true, label: 'KreditNext', members: [] }, // members [] = everyone named Julia
   quotes: { offset: 0, hidden: [] }, // quote of the day: skipped steps and quotes hidden for good
   push: { on: true, url: '', morning: true, morningTime: '08:30', notes: true, dogs: true },
+  scene: 'normal', // decoration in the room, see scenes.js
   whatsapp: '', // invite link of the group chat, e.g. https://chat.whatsapp.com/AbC123
   theme: 'auto', // auto | light | dark
   features: { board: true, guests: true, overview: true, bridge: true, dogs: false, quotes: true },
@@ -1209,6 +1211,7 @@ function applyConfig() {
   document.body.classList.toggle('no-bridge', !c.features.bridge);
   document.body.classList.toggle('no-guests', !c.features.guests);
   if (document.getElementById('basket')) renderBasket();
+  if (document.getElementById('scene') && $('#scene').dataset.scene !== (c.scene === 'normal' ? '' : c.scene)) renderScene($('#scene'), c.scene);
   const wa = $('#wa-link');
   const okLink = /^https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9]+/.test(c.whatsapp || '');
   wa.hidden = !okLink;
@@ -1326,6 +1329,11 @@ function renderDev() {
     `<header class="sheet-head"><h2>Entwicklermenü</h2><p>Gilt für alle im Raum <strong>${esc(room())}</strong></p></header>
     <div class="dev">
       <section class="dev-sec" id="dev-quote">${devQuoteHtml()}</section>
+      <section class="dev-sec">
+        <h3>Szenario</h3>
+        <label>Deko im Zimmer (für alle)${sel('d_scene', d.scene || 'normal', Object.entries(SCENES).map(([k, v]) => [k, v.label]))}</label>
+        <p class="muted small">„Normal“ zeigt das Zimmer ohne Deko. Weitere Szenarien folgen.</p>
+      </section>
       <section class="dev-sec" id="dev-push">${devPushHtml(d)}</section>
       ${stoerer(
         'start',
@@ -1501,6 +1509,7 @@ function devCollect() {
   };
   DRAFT.pin = v('d_pin').value.trim() || '0552';
   DRAFT.whatsapp = v('d_whatsapp').value.trim();
+  DRAFT.scene = v('d_scene').value;
   DRAFT.push = {
     on: v('d_push_on').checked,
     url: pushBase(v('d_push_url').value),
@@ -1619,7 +1628,7 @@ function describeLog(e, nameOf) {
     case 'z552_roomconfig': {
       const a = o.config || {};
       const b = n.config || {};
-      const names = { start: 'Start-Störer', vac: 'Urlaubs-Störer', features: 'Funktionen', theme: 'Design', pin: 'PIN', whatsapp: 'WhatsApp-Link', kreditnext: 'Zusatz-Status', quotes: 'Zitat des Tages', push: 'Push-Mitteilungen' };
+      const names = { start: 'Start-Störer', vac: 'Urlaubs-Störer', features: 'Funktionen', theme: 'Design', pin: 'PIN', whatsapp: 'WhatsApp-Link', kreditnext: 'Zusatz-Status', quotes: 'Zitat des Tages', push: 'Push-Mitteilungen', scene: 'Szenario' };
       const changed = Object.keys({ ...a, ...b })
         .filter((k) => names[k] && JSON.stringify(a[k]) !== JSON.stringify(b[k]))
         .map((k) => names[k]);

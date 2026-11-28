@@ -37,3 +37,11 @@
 ## Erledigt (v20, 27.11.2026)
 
 - Status „Schulung“ für alle: Tisch wird zur klassischen Schultafel (Holzrahmen, Kreide, Schwamm) – braucht `supabase/update-v9.sql`.
+
+## Erledigt (v21, 28.11.2026)
+
+- Szenarien im Entwicklermenü (für alle): „Normal“ und „Lichterkette mit Tanne“ (Girlanden über dem Zimmer, funkelnde Lämpchen, kleine Tanne mit Kugeln und Stern). Neue Szenarien in `app/scenes.js` ergänzen.
+
+## Ideen für weitere Szenarien
+
+- Schnee (Winter), Osterhase/Ostereier, Sommer (Sonne, Eis), Halloween (Kürbisse, mehrere Geister), Geburtstag (Girlande, Konfetti) – optional mit automatischem Zeitraum.

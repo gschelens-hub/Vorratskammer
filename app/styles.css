@@ -2261,3 +2261,109 @@ main {
   background: #2f5a44;
   box-shadow: inset 0 0 0 1.5px #8b5a2b;
 }
+
+/* ---------- scenes (decoration in the room) ---------- */
+.scene {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.scene * {
+  transform-box: fill-box;
+}
+.scene .wire {
+  fill: none;
+  stroke: #3a3f2e;
+  stroke-width: 4;
+}
+.scene .bulb-cap {
+  fill: #5a5f66;
+}
+.scene .bulb-glow {
+  opacity: 0.28;
+}
+.scene .bulb {
+  animation: twinkle var(--dur, 2.4s) ease-in-out var(--delay, 0s) infinite;
+}
+@keyframes twinkle {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  45% {
+    opacity: 1;
+  }
+  55% {
+    opacity: 0.35;
+  }
+  70% {
+    opacity: 1;
+  }
+}
+.scene .garland {
+  transform-origin: 50% 0%;
+  animation: garland-sway 6s ease-in-out infinite;
+}
+@keyframes garland-sway {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(5px);
+  }
+}
+/* fir tree */
+.scene .fir {
+  opacity: 0.92;
+}
+.scene .fir-a {
+  fill: #2f6b47;
+}
+.scene .fir-b {
+  fill: #3a7d55;
+}
+.scene .trunk {
+  fill: #7a4a22;
+}
+.scene .pot {
+  fill: #b5432f;
+}
+.scene .bauble {
+  stroke: rgba(255, 255, 255, 0.5);
+  stroke-width: 1.5;
+  animation: twinkle var(--dur, 2s) ease-in-out var(--delay, 0s) infinite;
+}
+.scene .star {
+  fill: #ffd84d;
+  stroke: #e0a800;
+  stroke-width: 2;
+  transform-origin: center;
+  filter: drop-shadow(0 0 6px rgba(255, 216, 77, 0.8));
+  animation: star-pulse 3s ease-in-out infinite;
+}
+@keyframes star-pulse {
+  0%,
+  100% {
+    transform: scale(1) rotate(0deg);
+  }
+  50% {
+    transform: scale(1.12) rotate(8deg);
+  }
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .scene .wire {
+    stroke: #6b705e;
+  }
+}
+:root[data-theme='dark'] .scene .wire {
+  stroke: #6b705e;
+}
+@media (prefers-reduced-motion: reduce) {
+  .scene * {
+    animation: none !important;
+  }
+}
