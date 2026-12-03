@@ -328,6 +328,17 @@ function ToastHost() {
   );
 }
 
+// Scroll-Position bei Listenänderungen festhalten (verhindert Springen auf Mobilgeräten)
+function keepScroll() {
+  const el = document.querySelector('.scroll-area');
+  if (!el) return;
+  const top = el.scrollTop;
+  if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+  const restore = () => { if (Math.abs(el.scrollTop - top) > 1) el.scrollTop = top; };
+  requestAnimationFrame(()=>{ restore(); requestAnimationFrame(restore); });
+  setTimeout(restore, 120);
+}
+
 // ── DATUM (lokal, ohne UTC-Verschiebung) ───────────────────
 const parseDay = s => s ? new Date(String(s).slice(0,10)+'T00:00:00') : null;
 const fmtDay   = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
@@ -1510,6 +1521,18 @@ function PersonsSheet({ trip, me, profile, packItems, onTripUpdate, onRenamed, o
   );
 }
 
+function TopBar({ title, back, right }) {
+  return (
+  <div className="topbar">
+    <div style={{minWidth:0}}>
+      {back&&<button className="back" onClick={back.onClick}>← {back.label}</button>}
+      <div className="title">{title}</div>
+    </div>
+    <div style={{display:'flex',gap:8}}>{right}</div>
+  </div>
+);
+}
+
 // ── MAIN APP ───────────────────────────────────────────────
 function App() {
   const [profile, setProfile]         = useState(loadProfile);
@@ -1594,6 +1617,7 @@ function App() {
       sb.from('pack_items').select('*').eq('trip_id',tripId).order('created_at',{ascending:false}),
       sb.from('todos').select('*').eq('trip_id',tripId).order('created_at'),
     ]);
+    keepScroll();
     setPack(p||[]); setTodos(t||[]);
   },[]);
 
@@ -1683,6 +1707,25 @@ function App() {
     toast(`${ins.length} ${ins.length===1?'Item':'Items'} aus ${activePerson===me?'deiner Standardliste':`${activePerson}s Standardliste`} übernommen`);
   };
 
+  const saveToMaster = async (items) => {
+    if (!items.length) { toast('Die Packliste ist noch leer.'); return; }
+    const person = items[0].person;
+    const { data:ex } = await sb.from('master_items').select('label').eq('profile_id',profile.id).eq('person',person);
+    const known = new Set((ex||[]).map(i=>i.label.toLowerCase()));
+    const ins = [];
+    for (const i of items) {
+      const k = i.label.toLowerCase();
+      if (known.has(k)) continue;
+      known.add(k);
+      ins.push({person,label:i.label,important:!!i.important,category:i.category||'Sonstiges',profile_id:profile.id});
+    }
+    const who = person===me ? 'deiner Standardliste' : `${person}s Standardliste`;
+    if (!ins.length) { toast(items.length===1?`Steht schon in ${who}.`:`Alles steht schon in ${who}.`); return; }
+    const { error } = await sb.from('master_items').insert(ins);
+    if (error) { toast('Fehler: '+error.message); return; }
+    toast(ins.length===1&&items.length===1?`„${ins[0].label}“ zu ${who} hinzugefügt`:`${ins.length} neue ${ins.length===1?'Item':'Items'} in ${who} gespeichert`);
+  };
+
   const openEditItem = item => { setEditItem(item); setEIF({label:item.label,important:item.important,category:item.category||'Sonstiges',color:item.color||'',qty:item.qty||1}); };
   const saveEditItem = async () => {
     if (!editItemForm.label?.trim()) return;
@@ -1695,6 +1738,7 @@ function App() {
 
   const togglePack = async item => {
     const now = new Date().toISOString();
+    keepScroll();
     setPack(prev=>prev.map(i=>i.id===item.id?{...i,checked:!item.checked,checked_at:!item.checked?now:null}:i));
     await sb.from('pack_items').update({checked:!item.checked,checked_at:!item.checked?now:null}).eq('id',item.id);
     logActivity(trip.id, me, item.checked?'pack_uncheck':'pack_check', `${item.label}${item.person!==me?` (${item.person})`:''}`);
@@ -1703,6 +1747,7 @@ function App() {
   const deletePack = async id => {
     const item = packItems.find(i=>i.id===id);
     if (!item) return;
+    keepScroll();
     setPack(prev=>prev.filter(i=>i.id!==id));
     await sb.from('pack_items').delete().eq('id',id);
     logActivity(trip.id, me, 'pack_delete', item.label);
@@ -1725,6 +1770,7 @@ function App() {
   const deleteTodo = async id => {
     const td = todos.find(t=>t.id===id);
     if (!td) return;
+    keepScroll();
     setTodos(prev=>prev.filter(t=>t.id!==id));
     await sb.from('todos').delete().eq('id',id);
     logActivity(trip.id, me, 'todo_delete', td.text);
@@ -1804,8 +1850,8 @@ function App() {
     : daysLeftTrip>=0 ? {big:'✈️', txt:'Gute Reise!'}
     : {big:'🏁', txt:'Reise vorbei – willkommen zurück!'};
 
-  const ItemRow = ({ item, showCat }) => (
-    <div className={`item-row ${item.checked?'done-row':''} ${item.important&&!item.checked?'important':''}`} style={item.color?{background:`linear-gradient(90deg, ${item.color}88, ${item.color}33)`}:{}}>
+  const itemRow = (item, showCat) => (
+    <div key={item.id} className={`item-row ${item.checked?'done-row':''} ${item.important&&!item.checked?'important':''}`} style={item.color?{background:`linear-gradient(90deg, ${item.color}88, ${item.color}33)`}:{}}>
       <button className={`item-check ${item.checked?'checked':''}`} onClick={()=>togglePack(item)} aria-label="Abhaken">{item.checked&&'✓'}</button>
       <div className="item-label" onClick={()=>openEditItem(item)}>
         {item.label}
@@ -1817,15 +1863,6 @@ function App() {
     </div>
   );
 
-  const TopBar = ({ title, back, right }) => (
-    <div className="topbar">
-      <div style={{minWidth:0}}>
-        {back&&<button className="back" onClick={back.onClick}>← {back.label}</button>}
-        <div className="title">{title}</div>
-      </div>
-      <div style={{display:'flex',gap:8}}>{right}</div>
-    </div>
-  );
 
   const NAV = [
     ['overview','🏠','Reise'],
@@ -1911,6 +1948,7 @@ function App() {
           {!locked&&(
             <div className="addbar-opts" style={{padding:'0 2px 12px'}}>
               <button className="opt" onClick={importMaster}>⭐ Standardliste übernehmen</button>
+              <button className="opt" onClick={()=>saveToMaster(myItems)}>💾 In Standardliste speichern</button>
               <button className="opt" onClick={()=>setSheet('bulk')}>📋 Liste einfügen</button>
               <button className="opt" onClick={()=>setSheet('master')}>✏️ Standardliste</button>
             </div>
@@ -1938,7 +1976,7 @@ function App() {
           {!locked&&searchedItems&&(
             <div className="group" style={{marginTop:4}}>
               {searchedItems.length===0&&<div className="empty"><div className="empty-icon">🔍</div>Kein Treffer für „{packSearch}“.</div>}
-              {searchedItems.map(item=><ItemRow key={item.id} item={item} showCat />)}
+              {searchedItems.map(item=>itemRow(item,true))}
             </div>
           )}
 
@@ -1952,7 +1990,7 @@ function App() {
 
           {!locked&&!searchedItems&&impOpen.length>0&&(<>
             <div className="section-label" style={{color:'#c2621a'}}><span>⭐ Wichtig</span><small>{impOpen.length}</small></div>
-            <div className="group">{impOpen.map(item=><ItemRow key={item.id} item={item} showCat />)}</div>
+            <div className="group">{impOpen.map(item=>itemRow(item,true))}</div>
           </>)}
 
           {!locked&&!searchedItems&&Object.entries(catGroups).map(([cat,items])=>{
@@ -1961,7 +1999,7 @@ function App() {
             return (
               <div key={cat}>
                 <div className="section-label"><span>{catIcon(cat)} {cat}</span><small>{done} / {total.length}</small></div>
-                <div className="group">{items.map(item=><ItemRow key={item.id} item={item} />)}</div>
+                <div className="group">{items.map(item=>itemRow(item,false))}</div>
               </div>
             );
           })}
@@ -1970,7 +2008,7 @@ function App() {
             <button className="section-label" style={{background:'none',border:'none',width:'calc(100% - 8px)',cursor:'pointer',color:'var(--muted)'}} onClick={()=>setShowDone(!showDone)}>
               <span>✓ Gepackt ({doneItems.length})</span><small>{showDone?'ausblenden ▴':'anzeigen ▾'}</small>
             </button>
-            {showDone&&<div className="group">{doneItems.map(item=><ItemRow key={item.id} item={item} />)}</div>}
+            {showDone&&<div className="group">{doneItems.map(item=>itemRow(item,false))}</div>}
           </>)}
         </div>
 
@@ -2117,6 +2155,7 @@ function App() {
           <div className="modal">
             <div className="modal-title" style={{marginBottom:10}}>Packliste {activePerson===me?'':`· ${activePerson}`}</div>
             <button className="menu-item" onClick={importMaster}><span className="mi">⭐</span><div>Standardliste übernehmen<small>{activePerson===me?'Deine':`${activePerson}s`} Dauerbrenner mit einem Tipp</small></div></button>
+            <button className="menu-item" onClick={()=>{saveToMaster(myItems);closeSheet();}}><span className="mi">💾</span><div>In Standardliste speichern<small>Neue Items dieser Packliste für künftige Reisen merken</small></div></button>
             <button className="menu-item" onClick={()=>setSheet('master')}><span className="mi">📝</span><div>Standardliste bearbeiten<small>Je Person, gilt für alle Reisen</small></div></button>
             <button className="menu-item" onClick={()=>setSheet('bulk')}><span className="mi">📋</span><div>Liste einfügen<small>Aus Notizen-App reinkopieren</small></div></button>
             <button className="menu-item" onClick={()=>setSheet('addCat')}><span className="mi">🏷️</span><div>Kategorie hinzufügen</div></button>
@@ -2329,6 +2368,7 @@ function App() {
                   </div>
                 ))}
               </div></div>
+            <button className="btn full secondary" style={{marginTop:0}} onClick={()=>saveToMaster([{...editItem,...editItemForm,label:(editItemForm.label||editItem.label).trim()}])}>⭐ Zur Standardliste hinzufügen</button>
             <div className="modal-actions">
               <button className="btn danger-soft" style={{flex:'0 0 auto'}} onClick={()=>{deletePack(editItem.id);setEditItem(null);}}>Löschen</button>
               <button className="btn" onClick={saveEditItem}>Speichern</button>
