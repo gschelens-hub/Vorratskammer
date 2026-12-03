@@ -244,19 +244,6 @@
     .doc-meta{font-size:11.5px;color:var(--muted);font-weight:700;}
     .upload-zone{border:2px dashed var(--accent-l);border-radius:var(--r-lg);padding:22px;text-align:center;cursor:pointer;margin-bottom:10px;background:var(--surface);}
     .upload-zone.drag{border-color:var(--accent);background:var(--surface2);}
-    /* Calendar */
-    .cal-day-card{background:var(--surface);border-radius:var(--r-lg);margin-bottom:12px;overflow:hidden;box-shadow:var(--shadow);}
-    .cal-day-header{padding:12px 14px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;}
-    .cal-day-title{font-weight:900;font-size:15px;text-transform:capitalize;}
-    .cal-day-date{font-size:12px;color:var(--muted);font-weight:700;}
-    .cal-entry{display:flex;align-items:center;gap:10px;padding:10px 10px 10px 14px;border-top:1px solid var(--border);}
-    .cal-time{font-size:12px;font-weight:900;color:var(--accent);min-width:40px;flex-shrink:0;}
-    .cal-entry-body{flex:1;min-width:0;}
-    .cal-entry-title{font-size:14px;font-weight:800;}
-    .cal-entry-note{font-size:12px;color:var(--muted);font-weight:600;margin-top:2px;}
-    .round-add{width:32px;height:32px;border-radius:50%;border:none;background:var(--btn-grad);color:#fff;font-size:18px;font-weight:700;cursor:pointer;}
-    .emoji-pick{font-size:20px;background:var(--surface2);border:2px solid transparent;border-radius:14px;padding:5px 7px;cursor:pointer;}
-    .emoji-pick.sel{border-color:var(--accent);background:var(--accent-ll);}
     /* Chat */
     .chat-wrap{display:flex;flex-direction:column;flex:1;overflow:hidden;padding-bottom:calc(var(--nav-h) + 24px + var(--safe-b));}
     .chat-bubble{padding:9px 13px;border-radius:20px;margin-bottom:8px;max-width:82%;}
@@ -687,120 +674,6 @@ function MapEmbed({ origin, destination, stops }) {
   return <div ref={divRef} style={{width:'100%',height:170,borderRadius:16,overflow:'hidden',background:'var(--surface2)'}} />;
 }
 
-
-// ── CALENDAR TAB ───────────────────────────────────────────
-function CalendarTab({ trip }) {
-  const [entries, setEntries] = useState([]);
-  const [showAdd, setShowAdd] = useState(null); // date string
-  const [editEntry, setEditEntry] = useState(null);
-  const [collapsed, setCollapsed] = useState({});
-  const [form, setForm] = useState({time:'',title:'',note:'',emoji:'📍'});
-
-  const EMOJIS = ['📍','🍽','🚗','✈️','🏛','🏖','🛏','🎉','🚶','🛒','💊','📸'];
-
-  const days = React.useMemo(() => {
-    if (!trip.date_from) return [];
-    const start = parseDay(trip.date_from);
-    const end   = parseDay(trip.date_to || trip.date_from);
-    const result = [];
-    for (let d = new Date(start); d <= end && result.length < 120; d.setDate(d.getDate()+1)) {
-      result.push(fmtDay(d));
-    }
-    return result;
-  },[trip.date_from, trip.date_to]);
-
-  const load = useCallback(async () => {
-    const { data } = await sb.from('calendar_entries').select('*').eq('trip_id',trip.id).order('entry_date').order('entry_time');
-    setEntries(data||[]);
-  },[trip.id]);
-  useEffect(()=>{load();},[load]);
-
-  const save = async () => {
-    if (!form.title.trim()) return;
-    if (editEntry) {
-      await sb.from('calendar_entries').update({entry_time:form.time,title:form.title.trim(),note:form.note,emoji:form.emoji}).eq('id',editEntry.id);
-    } else {
-      await sb.from('calendar_entries').insert({trip_id:trip.id,entry_date:showAdd,entry_time:form.time,title:form.title.trim(),note:form.note,emoji:form.emoji});
-    }
-    setForm({time:'',title:'',note:'',emoji:'📍'}); setShowAdd(null); setEditEntry(null); load();
-  };
-
-  const del = async id => { await sb.from('calendar_entries').delete().eq('id',id); load(); };
-
-  const toggleDay = date => setCollapsed(prev=>({...prev,[date]:!prev[date]}));
-
-  return (
-    <div>
-      {days.length===0&&<div className="empty"><div className="empty-icon">📅</div>Kein Datum für die Reise hinterlegt.</div>}
-      {days.map(date=>{
-        const dayEntries = entries.filter(e=>e.entry_date===date).sort((a,b)=>(a.entry_time||'99').localeCompare(b.entry_time||'99'));
-        const isCollapsed = collapsed[date];
-        const d = new Date(date+'T12:00:00');
-        return (
-          <div key={date} className="cal-day-card">
-            <div className="cal-day-header" onClick={()=>toggleDay(date)}>
-              <div>
-                <div className="cal-day-title">{d.toLocaleDateString('de-DE',{weekday:'long'})}</div>
-                <div className="cal-day-date">{d.toLocaleDateString('de-DE',{day:'2-digit',month:'long'})}</div>
-              </div>
-              <div style={{display:'flex',alignItems:'center',gap:8}}>
-                {dayEntries.length>0&&<span style={{fontSize:12,color:'var(--muted)',fontWeight:700}}>{dayEntries.length} Einträge</span>}
-                <button className="round-add" onClick={e=>{e.stopPropagation();setForm({time:'',title:'',note:'',emoji:'📍'});setEditEntry(null);setShowAdd(date);}}>+</button>
-                <span style={{color:'var(--muted)',fontSize:12}}>{isCollapsed?'▾':'▴'}</span>
-              </div>
-            </div>
-            {!isCollapsed&&(
-              <>
-                {dayEntries.length===0&&<div style={{padding:'12px 14px',fontSize:13,color:'var(--muted)',fontWeight:600}}>Noch keine Einträge.</div>}
-                {dayEntries.map(entry=>(
-                  <div key={entry.id} className="cal-entry">
-                    <div className="cal-time">{entry.entry_time||'—'}</div>
-                    <div style={{fontSize:20,flex:'0 0 24px'}}>{entry.emoji||'📍'}</div>
-                    <div className="cal-entry-body">
-                      <div className="cal-entry-title">{entry.title}</div>
-                      {entry.note&&<div className="cal-entry-note">{entry.note}</div>}
-                    </div>
-                    <button className="ghost-btn" onClick={()=>{setForm({time:entry.entry_time||'',title:entry.title,note:entry.note||'',emoji:entry.emoji||'📍'});setEditEntry(entry);setShowAdd(entry.entry_date);}}>✏️</button>
-                    <button className="delete-btn" onClick={()=>del(entry.id)}>✕</button>
-                  </div>
-                ))}
-              </>
-            )}
-          </div>
-        );
-      })}
-
-      {/* Add/Edit modal */}
-      {showAdd&&(
-        <div className="modal-overlay" onClick={e=>e.target===e.currentTarget&&(setShowAdd(null),setEditEntry(null))}>
-          <div className="modal">
-            <div className="modal-title">{editEntry?'Eintrag bearbeiten':'Eintrag für '}{editEntry?'':(new Date(showAdd+'T12:00:00').toLocaleDateString('de-DE',{weekday:'long',day:'2-digit',month:'long'}))}</div>
-            <div className="form-row" style={{display:'grid',gridTemplateColumns:'100px 1fr',gap:8}}>
-              <div><label className="form-label">Uhrzeit</label><input className="input" type="time" value={form.time} onChange={e=>setForm(f=>({...f,time:e.target.value}))} /></div>
-              <div><label className="form-label">Titel *</label><input className="input" value={form.title} onChange={e=>setForm(f=>({...f,title:e.target.value}))} placeholder="z.B. Ankunft Hotel" autoFocus /></div>
-            </div>
-            <div className="form-row">
-              <label className="form-label">Emoji</label>
-              <div style={{display:'flex',gap:6,flexWrap:'wrap'}}>
-                {EMOJIS.map(em=>(
-                  <button key={em} onClick={()=>setForm(f=>({...f,emoji:em}))}
-                    className={`emoji-pick ${form.emoji===em?'sel':''}`}>
-                    {em}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div className="form-row"><label className="form-label">Notiz</label><input className="input" value={form.note} onChange={e=>setForm(f=>({...f,note:e.target.value}))} placeholder="Optional" /></div>
-            <div className="modal-actions">
-              <button className="btn secondary" onClick={()=>{setShowAdd(null);setEditEntry(null);}}>Abbrechen</button>
-              <button className="btn" onClick={save}>Speichern</button>
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
 
 // ── DOKUMENTE ──────────────────────────────────────────────
 const DOC_CATS = ['Tickets','Hotel','Versicherung','Ausweise','Sonstiges'];
@@ -1868,7 +1741,6 @@ function App() {
     ['overview','🏠','Reise'],
     ['pack','🧳','Packen'],
     ['todo','✅','To-dos',openTodos.length],
-    ['cal','📅','Plan'],
     ['chat','💬','Chat'],
   ];
 
@@ -2089,12 +1961,6 @@ function App() {
       {tab==='docs'&&(<>
         <TopBar title="Dokumente" back={{label:'Übersicht',onClick:()=>setTab('overview')}} />
         <div className="scroll-area"><DocsTab tripId={trip.id} persons={trip.persons} /></div>
-      </>)}
-
-      {/* ── PLAN ── */}
-      {tab==='cal'&&(<>
-        <TopBar title="Reiseplan" />
-        <div className="scroll-area"><CalendarTab trip={trip} /></div>
       </>)}
 
       {/* ── CHAT ── */}
