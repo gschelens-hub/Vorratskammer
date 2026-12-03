@@ -1,0 +1,2219 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Packito</title>
+  <meta name="theme-color" content="#9ed8d4" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Packito" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+  <style>
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+    :root{
+      --bg:#f0fbfa;--surface:#fff;--surface2:#e6f7f6;--border:#c8ecea;
+      --accent:#1a7a74;--accent-l:#9ed8d4;--accent-ll:#c8ecea;
+      --text:#0a2420;--muted:#5a8a86;--green:#2a9e74;--imp:#e07a30;--radius:14px;
+      --red:#e05555;--blue:#2a6aaa;
+    }
+    html,body,#root{height:100%;height:100dvh;}body{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);}
+    body{background:var(--bg);color:var(--text);font-family:'Nunito',sans-serif;font-size:15px;overflow-x:hidden;}
+    .app{display:flex;flex-direction:column;height:100dvh;max-width:480px;margin:0 auto;}
+    .header{padding:12px 16px 10px;background:var(--accent-l);display:flex;align-items:center;justify-content:space-between;}
+    .logo{font-size:20px;font-weight:800;color:var(--text);}
+    .trip-name{font-size:11px;color:var(--accent);font-weight:600;}
+    .header-actions{display:flex;gap:6px;}
+    .icon-btn{background:white;border:none;color:var(--accent);width:34px;height:34px;border-radius:10px;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:15px;box-shadow:0 1px 4px rgba(0,0,0,0.08);}
+    .tabs{display:flex;background:var(--accent-ll);border-bottom:2px solid var(--border);overflow-x:auto;scrollbar-width:none;}
+    .tabs::-webkit-scrollbar{display:none;}
+    .tab{flex:1;min-width:52px;padding:10px 2px;text-align:center;font-size:10px;font-weight:700;color:var(--muted);cursor:pointer;background:none;border:none;border-bottom:3px solid transparent;margin-bottom:-2px;transition:all 0.15s;font-family:'Nunito',sans-serif;white-space:nowrap;}
+    .tab.active{color:var(--accent);border-bottom-color:var(--accent);}
+    .scroll-area{flex:1;overflow-y:auto;padding:14px;}
+    .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px;margin-bottom:12px;}
+    .card-title{font-size:16px;font-weight:800;margin-bottom:12px;}
+    .card-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;}
+    .countdown{background:linear-gradient(135deg,var(--accent-l),var(--accent-ll));border-radius:var(--radius);padding:16px;margin-bottom:12px;text-align:center;border:1px solid var(--border);}
+    .countdown-days{font-size:52px;font-weight:800;color:var(--accent);line-height:1;}
+    .countdown-sub{font-size:12px;color:var(--muted);font-weight:600;margin-top:2px;}
+    .countdown-date{font-size:14px;font-weight:700;color:var(--text);margin-top:6px;}
+    .person-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;}
+    .pill{padding:6px 14px;border-radius:20px;font-size:13px;font-weight:700;cursor:pointer;border:2px solid var(--border);background:var(--surface2);color:var(--muted);transition:all 0.15s;font-family:'Nunito',sans-serif;}
+    .pill.active{background:var(--accent-l);border-color:var(--accent);color:var(--text);}
+    .progress-bar{height:6px;background:var(--surface2);border-radius:3px;overflow:hidden;margin:4px 0 3px;}
+    .progress-fill{height:100%;background:linear-gradient(90deg,var(--accent-l),var(--accent));border-radius:3px;transition:width 0.4s ease;}
+    .progress-label{font-size:12px;color:var(--muted);font-weight:600;}
+    .quick-add{display:flex;align-items:center;gap:8px;background:var(--surface);border:1.5px solid var(--border);border-radius:12px;padding:8px 12px;}
+    .quick-add-input{flex:1;background:none;border:none;font-family:'Nunito',sans-serif;font-size:14px;font-weight:600;color:var(--text);outline:none;}
+    .quick-add-input::placeholder{color:var(--muted);font-weight:400;}
+    .quick-imp{width:30px;height:30px;border-radius:8px;border:1.5px solid var(--border);background:var(--surface2);cursor:pointer;font-size:15px;display:flex;align-items:center;justify-content:center;transition:all 0.15s;flex-shrink:0;}
+    .quick-imp.on{background:rgba(224,122,48,0.15);border-color:var(--imp);}
+    .quick-add-btn{background:var(--accent);color:white;border:none;border-radius:8px;width:30px;height:30px;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+    .item-row{display:flex;align-items:center;gap:10px;padding:9px 12px;background:var(--surface);border-radius:10px;margin-bottom:6px;border:1.5px solid var(--border);}
+    .item-row.important{border-color:var(--imp);background:#fff8f4;}
+    .item-row.done-row{background:var(--surface2);border-color:var(--border);opacity:0.7;}
+    .item-check{width:22px;height:22px;border-radius:6px;border:2px solid var(--accent-l);background:none;cursor:pointer;flex-shrink:0;display:flex;align-items:center;justify-content:center;transition:all 0.15s;font-size:13px;font-weight:800;color:white;}
+    .item-check.checked{background:var(--green);border-color:var(--green);}
+    .item-label{flex:1;font-size:14px;font-weight:600;}
+    .item-label.checked{text-decoration:line-through;color:var(--muted);font-weight:400;}
+    .delete-btn{background:none;border:none;color:var(--muted);cursor:pointer;font-size:18px;padding:4px 8px;transition:color 0.15s;flex-shrink:0;min-width:32px;min-height:32px;display:flex;align-items:center;justify-content:center;}
+    .delete-btn:hover,.delete-btn:active{color:var(--red);}
+    .delete-btn:hover{color:var(--red)!important;}
+    .section-label{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.07em;margin:14px 0 6px;}
+    .input{background:var(--surface2);border:1.5px solid var(--border);border-radius:10px;color:var(--text);padding:10px 13px;font-size:14px;font-family:'Nunito',sans-serif;font-weight:600;outline:none;transition:border-color 0.15s;width:100%;}
+    .input:focus{border-color:var(--accent);}
+    .input::placeholder{color:var(--muted);font-weight:400;}
+    .select{background:var(--surface2);border:1.5px solid var(--border);border-radius:10px;color:var(--text);padding:10px 13px;font-size:13px;font-family:'Nunito',sans-serif;font-weight:600;outline:none;cursor:pointer;width:100%;}
+    .btn{background:var(--accent);color:white;border:none;border-radius:10px;padding:10px 18px;font-size:14px;font-weight:800;cursor:pointer;font-family:'Nunito',sans-serif;transition:opacity 0.15s;white-space:nowrap;}
+    .btn:hover{opacity:0.85;}
+    .btn:disabled{opacity:0.5;cursor:default;}
+    .btn.secondary{background:var(--surface2);color:var(--text);border:1.5px solid var(--border);}
+    .btn.full{width:100%;padding:12px;font-size:15px;margin-top:8px;}
+    .btn.danger{background:var(--red);color:white;}
+    .btn.sm{padding:6px 12px;font-size:12px;}
+    .modal-overlay{position:fixed;inset:0;background:rgba(10,36,32,0.4);z-index:100;display:flex;align-items:flex-end;justify-content:center;}
+    .modal{background:var(--surface);border-radius:20px 20px 0 0;padding:24px 20px 32px;width:100%;max-width:480px;animation:slideUp 0.2s ease;max-height:90dvh;overflow-y:auto;}
+    @keyframes slideUp{from{transform:translateY(100%)}to{transform:translateY(0)}}
+    .modal-title{font-size:20px;font-weight:800;margin-bottom:16px;}
+    .form-row{margin-bottom:12px;}
+    .form-label{font-size:12px;font-weight:700;color:var(--muted);margin-bottom:5px;display:block;text-transform:uppercase;letter-spacing:0.05em;}
+    .modal-actions{display:flex;gap:8px;margin-top:16px;}
+    .setup{display:flex;flex-direction:column;align-items:center;min-height:100dvh;padding:28px;gap:12px;background:var(--bg);overflow-y:auto;}
+    .detail-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+    .detail-item{background:var(--surface2);border-radius:10px;padding:10px 12px;}
+    .detail-key{font-size:10px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:0.06em;margin-bottom:3px;}
+    .detail-val{font-size:14px;font-weight:800;}
+    .prio{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
+    .prio-high{background:var(--red);}.prio-mid{background:var(--imp);}.prio-low{background:var(--green);}
+    .empty{text-align:center;padding:36px 20px;color:var(--muted);font-size:14px;font-weight:600;}
+    .empty-icon{font-size:38px;margin-bottom:10px;}
+    .notes-area{width:100%;min-height:80px;background:var(--surface2);border:1.5px solid var(--border);border-radius:10px;padding:10px 13px;font-family:'Nunito',sans-serif;font-size:14px;color:var(--text);outline:none;resize:vertical;}
+    .notes-area:focus{border-color:var(--accent);}
+    /* Docs */
+    .doc-row{display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--surface);border-radius:10px;margin-bottom:6px;border:1.5px solid var(--border);}
+    .doc-icon{font-size:20px;flex-shrink:0;}
+    .doc-info{flex:1;min-width:0;}
+    .doc-name{font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+    .doc-meta{font-size:11px;color:var(--muted);font-weight:600;}
+    .upload-zone{border:2px dashed var(--border);border-radius:12px;padding:20px;text-align:center;cursor:pointer;transition:all 0.15s;margin-bottom:12px;}
+    .upload-zone:hover,.upload-zone.drag{border-color:var(--accent);background:var(--surface2);}
+    /* Route */
+    .stop-row{display:flex;align-items:center;gap:10px;padding:6px 0;}
+    .stop-dot{width:12px;height:12px;border-radius:50%;flex-shrink:0;}
+    /* Person select */
+    .person-select-card{background:var(--surface);border:2px solid var(--border);border-radius:12px;padding:14px;cursor:pointer;text-align:center;transition:all 0.15s;font-weight:700;font-size:15px;}
+    .person-select-card:hover,.person-select-card.sel{border-color:var(--accent);background:var(--surface2);}
+    /* PIN */
+    .pin-dots{display:flex;gap:12px;justify-content:center;margin:16px 0;}
+    .pin-dot{width:16px;height:16px;border-radius:50%;border:2px solid var(--border);background:none;transition:all 0.15s;}
+    .pin-dot.filled{background:var(--accent);border-color:var(--accent);}
+    .pin-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-width:240px;margin:0 auto;}
+    .pin-key{background:var(--surface2);border:1.5px solid var(--border);border-radius:12px;padding:16px;font-size:22px;font-weight:800;cursor:pointer;font-family:'Nunito',sans-serif;transition:all 0.15s;}
+    .pin-key:hover{background:var(--accent-l);}
+    /* Weather */
+    .weather-row{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none;}
+    .weather-row::-webkit-scrollbar{display:none;}
+    .weather-day{flex-shrink:0;text-align:center;background:var(--surface2);border-radius:10px;padding:8px 10px;min-width:60px;}
+    .weather-icon{font-size:22px;}
+    .weather-temp{font-size:12px;font-weight:800;margin-top:2px;}
+    .weather-label{font-size:10px;color:var(--muted);font-weight:600;}
+    /* Ampel */
+    .ampel{width:14px;height:14px;border-radius:50%;flex-shrink:0;}
+    /* Calendar */
+    .cal-day-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);margin-bottom:12px;overflow:hidden;}
+    .cal-day-header{background:var(--accent-ll);padding:10px 14px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;}
+    .cal-day-title{font-weight:800;font-size:14px;}
+    .cal-day-date{font-size:12px;color:var(--muted);font-weight:600;}
+    .cal-entry{display:flex;align-items:flex-start;gap:10px;padding:9px 14px;border-bottom:1px solid var(--border);}
+    .cal-entry:last-child{border-bottom:none;}
+    .cal-time{font-size:12px;font-weight:700;color:var(--accent);min-width:38px;flex-shrink:0;margin-top:1px;}
+    .cal-entry-body{flex:1;min-width:0;}
+    .cal-entry-title{font-size:14px;font-weight:700;}
+    .cal-entry-note{font-size:12px;color:var(--muted);font-weight:600;margin-top:2px;}
+    /* Chat */
+    .chat-bubble{padding:8px 12px;border-radius:12px;margin-bottom:8px;max-width:85%;}
+    .chat-bubble.mine{background:var(--accent);color:white;margin-left:auto;border-bottom-right-radius:4px;}
+    .chat-bubble.other{background:var(--surface);border:1px solid var(--border);margin-right:auto;border-bottom-left-radius:4px;}
+    .chat-name{font-size:10px;font-weight:700;opacity:0.7;margin-bottom:2px;}
+    .chat-text{font-size:13px;font-weight:600;}
+    .chat-time{font-size:10px;opacity:0.6;margin-top:2px;text-align:right;}
+    .chat-input-row{display:flex;gap:8px;padding:10px 14px;border-top:1px solid var(--border);background:var(--surface);}
+    /* Activity feed */
+    .feed-item{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);}
+    .feed-item:last-child{border-bottom:none;}
+    .feed-icon{font-size:18px;flex-shrink:0;}
+    .feed-text{font-size:13px;font-weight:600;flex:1;}
+    .feed-time{font-size:11px;color:var(--muted);font-weight:600;}
+    .color-dot{width:22px;height:22px;border-radius:50%;cursor:pointer;flex-shrink:0;transition:transform 0.15s;display:flex;align-items:center;justify-content:center;}
+    .color-dot:hover,.color-dot.sel{transform:scale(1.3);outline:2px solid var(--accent);outline-offset:1px;}
+    .color-dots{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;}
+    .qty-row{display:flex;align-items:center;gap:3px;flex-shrink:0;}
+    .qty-btn{background:none;border:none;color:var(--muted);cursor:pointer;font-size:14px;width:22px;height:22px;display:flex;align-items:center;justify-content:center;border-radius:4px;transition:all 0.15s;padding:0;}
+    .qty-btn:hover{background:var(--surface2);color:var(--accent);}
+    .qty-num{font-size:12px;font-weight:700;color:var(--muted);min-width:16px;text-align:center;}
+    .search-bar{display:flex;align-items:center;gap:8px;background:var(--surface);border:1.5px solid var(--border);border-radius:12px;padding:8px 12px;margin-bottom:12px;transition:border-color 0.15s;}
+    .search-bar:focus-within{border-color:var(--accent);}
+    .search-bar input{flex:1;background:none;border:none;font-family:'Nunito',sans-serif;font-size:14px;font-weight:600;color:var(--text);outline:none;}
+    .search-bar input::placeholder{color:var(--muted);font-weight:400;}
+    .search-bar .clear{background:none;border:none;color:var(--muted);cursor:pointer;font-size:16px;padding:0;line-height:1;}
+    .version-footer{text-align:center;padding:10px;font-size:11px;color:var(--border);}
+    ::-webkit-scrollbar{width:4px;}
+    ::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px;}
+  </style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+
+const { useState, useEffect, useCallback, useRef } = React;
+const { createClient } = supabase;
+
+const SUPABASE_URL = 'https://kjdjqyatsdpxyehwcrfv.supabase.co';
+const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImtqZGpxeWF0c2RweHllaHdjcmZ2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzkyNjc0OTQsImV4cCI6MjA5NDg0MzQ5NH0.bYCTJGmru7reLNmE_25Mui1DnSkHA3V8PIixGTNiI4A';
+const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
+
+const TODO_PRIOS = ['hoch','mittel','niedrig'];
+const PRIO_CLASS = {hoch:'prio-high',mittel:'prio-mid',niedrig:'prio-low'};
+
+class ErrorBoundary extends React.Component {
+  constructor(props) { super(props); this.state = { error: null }; }
+  static getDerivedStateFromError(e) { return { error: e }; }
+  render() {
+    if (this.state.error) {
+      return (
+        <div style={{padding:28,textAlign:'center'}}>
+          <div style={{fontSize:36,marginBottom:12}}>⚠️</div>
+          <div style={{fontWeight:800,fontSize:18,marginBottom:8}}>Etwas ist schiefgelaufen</div>
+          <div style={{fontSize:13,color:'#666',marginBottom:20}}>{this.state.error.message}</div>
+          <button style={{background:'#1a7a74',color:'white',border:'none',borderRadius:10,padding:'10px 20px',fontSize:14,fontWeight:700,cursor:'pointer'}}
+            onClick={()=>{ localStorage.clear(); window.location.reload(); }}>
+            Neu starten
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+
+function genCode() { return Math.random().toString(36).substring(2,8).toUpperCase(); }
+
+async function logActivity(tripId, person, action, detail) {
+  try {
+    await sb.from('activity_log').insert({ trip_id:tripId, person, action, detail });
+  } catch(e) {}
+}
+
+const DEFAULT_CATS = ['Kleidung','Dokumente','Bad & Körper','Technik','Medizin','Sonstiges'];
+
+// ── LOCAL STORAGE ──────────────────────────────────────────
+const LS_RECENT  = 'packito_recent_trips';
+const LS_LAST    = 'packito_last_trip_id';
+const LS_PROFILE = 'packito_profile';
+function loadRecent() { try { return JSON.parse(localStorage.getItem(LS_RECENT)||'[]'); } catch { return []; } }
+function saveRecent(trip) {
+  const list = loadRecent().filter(t=>t.id!==trip.id);
+  list.unshift({id:trip.id,room_code:trip.room_code,name:trip.name,destination:trip.destination,date_from:trip.date_from});
+  localStorage.setItem(LS_RECENT, JSON.stringify(list.slice(0,3)));
+  localStorage.setItem(LS_LAST, trip.id);
+}
+function removeRecent(id) {
+  localStorage.setItem(LS_RECENT, JSON.stringify(loadRecent().filter(t=>t.id!==id)));
+  if (localStorage.getItem(LS_LAST)===id) localStorage.removeItem(LS_LAST);
+}
+function loadProfile() { try { return JSON.parse(localStorage.getItem(LS_PROFILE)||'null'); } catch { return null; } }
+function saveProfile(p) { localStorage.setItem(LS_PROFILE, JSON.stringify(p)); }
+
+// ── PROFIL SETUP ───────────────────────────────────────────
+function genProfileCode(name) {
+  const prefix = name.trim().substring(0,3).toUpperCase().replace(/[^A-Z]/g,'X');
+  const suffix = Math.random().toString(36).substring(2,6).toUpperCase();
+  return `${prefix}-${suffix}`;
+}
+
+function ProfileSetup({ onDone }) {
+  const [mode, setMode]    = useState(null);
+  const [name, setName]    = useState('');
+  const [code, setCode]    = useState('');
+  const [loading, setLoad] = useState(false);
+
+  const handleCreate = async () => {
+    if (!name.trim()) { alert('Bitte deinen Namen eingeben.'); return; }
+    setLoad(true);
+    const profileCode = genProfileCode(name.trim());
+    const { data, error } = await sb.from('profiles').insert({name:name.trim(),code:profileCode}).select().single();
+    setLoad(false);
+    if (error) { alert('Fehler: '+error.message); return; }
+    saveProfile(data); onDone(data);
+  };
+
+  const handleRestore = async () => {
+    const c = code.trim().toUpperCase();
+    setLoad(true);
+    const { data, error } = await sb.from('profiles').select('*').eq('code',c).single();
+    setLoad(false);
+    if (error||!data) { alert('Profil nicht gefunden.'); return; }
+    saveProfile(data); onDone(data);
+  };
+
+  if (!mode) return (
+    <div className="setup" style={{justifyContent:'flex-start',paddingTop:60}}>
+      <div style={{fontSize:52}}>👤</div>
+      <div style={{fontWeight:800,fontSize:28,color:'var(--accent)',marginBottom:4}}>Willkommen bei Packito</div>
+      <div style={{color:'var(--muted)',fontSize:14,fontWeight:600,marginBottom:32,textAlign:'center'}}>
+        Erstelle ein Profil damit deine Vorlage nur dir gehört.
+      </div>
+      <button className="btn full" onClick={()=>setMode('create')}>Neues Profil erstellen</button>
+      <button className="btn full secondary" onClick={()=>setMode('restore')}>Profil wiederherstellen</button>
+    </div>
+  );
+
+  if (mode==='restore') return (
+    <div style={{padding:28}}>
+      <div className="modal-title">Profil wiederherstellen</div>
+      <p style={{color:'var(--muted)',fontSize:14,fontWeight:600,marginBottom:16}}>
+        Gib deinen Profil-Code ein um deine Vorlage auf diesem Gerät wiederherzustellen.
+      </p>
+      <div className="form-row">
+        <label className="form-label">Profil-Code</label>
+        <input className="input" style={{textTransform:'uppercase',letterSpacing:3,fontSize:18,textAlign:'center'}}
+          value={code} onChange={e=>setCode(e.target.value)} placeholder="GIA-X4K2" />
+      </div>
+      <div className="modal-actions">
+        <button className="btn secondary" onClick={()=>setMode(null)}>Zurück</button>
+        <button className="btn" onClick={handleRestore} disabled={loading}>{loading?'…':'Wiederherstellen'}</button>
+      </div>
+    </div>
+  );
+
+  return (
+    <div style={{padding:28}}>
+      <div className="modal-title">Profil erstellen</div>
+      <p style={{color:'var(--muted)',fontSize:14,fontWeight:600,marginBottom:16}}>
+        Dein Profil-Code verknüpft deine Vorlage mit dir — unabhängig von der Reise.
+      </p>
+      <div className="form-row">
+        <label className="form-label">Dein Name</label>
+        <input className="input" value={name} onChange={e=>setName(e.target.value)}
+          placeholder="z.B. Gianluca" autoFocus onKeyDown={e=>e.key==='Enter'&&handleCreate()} />
+      </div>
+      <div className="modal-actions">
+        <button className="btn secondary" onClick={()=>setMode(null)}>Zurück</button>
+        <button className="btn" onClick={handleCreate} disabled={loading}>{loading?'…':'Erstellen'}</button>
+      </div>
+    </div>
+  );
+}
+
+// ── PERSON CLAIM (beim Beitreten) ──────────────────────────
+// After joining, user picks which person they are (or adds new)
+function PersonClaim({ trip, profile, onClaim }) {
+  const [selected, setSelected] = useState(null);
+  const [newName, setNewName]   = useState('');
+  const [adding, setAdding]     = useState(false);
+  const [loading, setLoad]      = useState(false);
+
+  const claim = async () => {
+    if (!selected) { alert('Bitte wähle aus, wer du bist.'); return; }
+    setLoad(true);
+    // Save trip_person_profile link
+    await sb.from('trip_person_profiles').upsert({
+      trip_id: trip.id, person_name: selected, profile_id: profile.id
+    });
+    setLoad(false);
+    onClaim(selected);
+  };
+
+  const addAndClaim = async () => {
+    if (!newName.trim()) return;
+    setLoad(true);
+    // Add person to trip
+    const newPersons = [...trip.persons, newName.trim()];
+    await sb.from('trips').update({persons: newPersons}).eq('id', trip.id);
+    await sb.from('trip_person_profiles').upsert({
+      trip_id: trip.id, person_name: newName.trim(), profile_id: profile.id
+    });
+    setLoad(false);
+    onClaim(newName.trim(), {...trip, persons: newPersons});
+  };
+
+  return (
+    <div style={{padding:28}}>
+      <div className="modal-title">Wer bist du?</div>
+      <p style={{color:'var(--muted)',fontSize:14,fontWeight:600,marginBottom:20}}>
+        Verknüpfe dein Profil mit deiner Person in dieser Reise.
+      </p>
+      <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:10,marginBottom:16}}>
+        {trip.persons.map(p=>(
+          <div key={p} className={`person-select-card ${selected===p?'sel':''}`} onClick={()=>setSelected(p)}>
+            <div style={{fontSize:28,marginBottom:4}}>👤</div>
+            {p}
+          </div>
+        ))}
+      </div>
+      {!adding && (
+        <button className="btn secondary sm" onClick={()=>setAdding(true)}>+ Ich bin noch nicht dabei</button>
+      )}
+      {adding && (
+        <div style={{marginTop:12}}>
+          <div className="form-row">
+            <label className="form-label">Dein Name</label>
+            <input className="input" value={newName} onChange={e=>setNewName(e.target.value)}
+              placeholder="z.B. Mareike" autoFocus />
+          </div>
+          <div style={{display:'flex',gap:8}}>
+            <button className="btn secondary" onClick={()=>setAdding(false)}>Abbrechen</button>
+            <button className="btn" onClick={addAndClaim} disabled={loading}>{loading?'…':'Hinzufügen & auswählen'}</button>
+          </div>
+        </div>
+      )}
+      {selected && (
+        <div className="modal-actions">
+          <button className="btn full" onClick={claim} disabled={loading}>{loading?'…':`Als ${selected} beitreten`}</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+
+// ── WEATHER WIDGET (Open-Meteo, kein Key nötig) ───────────
+function WeatherWidget({ destination }) {
+  const [weather, setWeather] = useState(null);
+  const [error, setError]     = useState(false);
+
+  useEffect(() => {
+    if (!destination) return;
+    const fetchWeather = async () => {
+      try {
+        // Try full name first, then first word as fallback
+        const names = [destination, destination.split(/[,\s]/)[0]];
+        let lat, lon;
+        for (const name of names) {
+          const geoRes = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(name)}&count=1&language=de&format=json`);
+          const geo = await geoRes.json();
+          if (geo.results?.length) {
+            lat = geo.results[0].latitude;
+            lon = geo.results[0].longitude;
+            break;
+          }
+        }
+        if (!lat) { setError(true); return; }
+        const wxRes = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&daily=weathercode,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=7`);
+        const d = await wxRes.json();
+        if (!d?.daily) { setError(true); return; }
+        setWeather(d.daily.time.map((date,i)=>({
+          date,
+          code: d.daily.weathercode[i],
+          max: Math.round(d.daily.temperature_2m_max[i]),
+          min: Math.round(d.daily.temperature_2m_min[i]),
+        })));
+      } catch(e) { setError(true); }
+    };
+    fetchWeather();
+  },[destination]);
+
+  const iconFor = code => {
+    if (code===0) return '☀️';
+    if (code<=2) return '🌤️';
+    if (code<=3) return '☁️';
+    if (code<=48) return '🌫️';
+    if (code<=57) return '🌦️';
+    if (code<=67) return '🌧️';
+    if (code<=77) return '❄️';
+    if (code<=82) return '🌧️';
+    if (code<=99) return '⛈️';
+    return '🌤️';
+  };
+
+  const fmtDate = date => new Date(date+'T12:00:00').toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit'});
+
+  if (error) return null;
+  if (!weather) return <div style={{fontSize:12,color:'var(--muted)',fontWeight:600,padding:'8px 0'}}>🌤 Wetterdaten laden…</div>;
+
+  return (
+    <div className="card" style={{marginBottom:12}}>
+      <div style={{fontSize:13,fontWeight:700,marginBottom:8}}>🌤 Wetter in {destination}</div>
+      <div className="weather-row">
+        {weather.map((d,i)=>(
+          <div key={i} className="weather-day">
+            <div className="weather-label">{fmtDate(d.date)}</div>
+            <div className="weather-icon">{iconFor(d.code)}</div>
+            <div className="weather-temp">{d.max}°</div>
+            <div className="weather-label">{d.min}°</div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ── MAP (Leaflet + OpenStreetMap) ──────────────────────────
+function MapEmbed({ origin, destination, stops }) {
+  const divRef = useRef(null);
+  const mapRef = useRef(null);
+
+  useEffect(() => {
+    const el = divRef.current;
+    if (!el) return;
+    if (mapRef.current) { try { mapRef.current.remove(); } catch(e){} mapRef.current = null; }
+    if (typeof L === 'undefined') return;
+
+    const places = [origin, ...(stops||[]), destination].filter(Boolean);
+    if (!places.length) return;
+
+    const map = L.map(el, {zoomControl:false,attributionControl:false,dragging:false,scrollWheelZoom:false});
+    mapRef.current = map;
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18}).addTo(map);
+
+    let alive = true;
+    Promise.all(places.map(p =>
+      fetch(`https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(p)}&format=json&limit=1`)
+        .then(r=>r.json()).then(d=>d[0]?[+d[0].lat,+d[0].lon]:null).catch(()=>null)
+    )).then(coords => {
+      if (!alive || !mapRef.current) return;
+      const valid = coords.filter(Boolean);
+      if (!valid.length) return;
+      const cols = ['#1a7a74','#ff8c5a','#e07a30'];
+      const lbls = ['A','B','C','D','E'];
+      valid.forEach((coord, i) => {
+        const bg = i===0?cols[0]:i===valid.length-1?cols[2]:cols[1];
+        L.marker(coord, {icon:L.divIcon({
+          html:`<div style="background:${bg};color:#fff;width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:10px;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.3)">${lbls[i]||'●'}</div>`,
+          iconSize:[22,22],iconAnchor:[11,11],className:''
+        })}).addTo(mapRef.current);
+      });
+      if (valid.length >= 2) {
+        L.polyline(valid,{color:'#1a7a74',weight:3,opacity:.8}).addTo(mapRef.current);
+        mapRef.current.fitBounds(L.latLngBounds(valid),{padding:[20,20]});
+      } else {
+        mapRef.current.setView(valid[0],10);
+      }
+    });
+
+    return () => { alive=false; if (mapRef.current) { try{mapRef.current.remove();}catch(e){} mapRef.current=null; } };
+  }, [origin, destination, (stops||[]).join(',')]);
+
+  if (!origin && !destination) return null;
+  return <div ref={divRef} style={{width:'100%',height:160,borderRadius:10,overflow:'hidden',background:'var(--surface2)'}} />;
+}
+
+
+// ── CALENDAR TAB ───────────────────────────────────────────
+function CalendarTab({ trip }) {
+  const [entries, setEntries] = useState([]);
+  const [showAdd, setShowAdd] = useState(null); // date string
+  const [editEntry, setEditEntry] = useState(null);
+  const [collapsed, setCollapsed] = useState({});
+  const [form, setForm] = useState({time:'',title:'',note:'',emoji:'📍'});
+
+  const EMOJIS = ['📍','🍽','🚗','✈️','🏛','🏖','🛏','🎉','🚶','🛒','💊','📸'];
+
+  const days = React.useMemo(() => {
+    if (!trip.date_from) return [];
+    const start = new Date(trip.date_from);
+    const end   = trip.date_to ? new Date(trip.date_to) : new Date(trip.date_from);
+    const result = [];
+    for (let d = new Date(start); d <= end; d.setDate(d.getDate()+1)) {
+      result.push(new Date(d).toISOString().split('T')[0]);
+    }
+    return result;
+  },[trip.date_from, trip.date_to]);
+
+  const load = useCallback(async () => {
+    const { data } = await sb.from('calendar_entries').select('*').eq('trip_id',trip.id).order('entry_date').order('entry_time');
+    setEntries(data||[]);
+  },[trip.id]);
+  useEffect(()=>{load();},[load]);
+
+  const save = async () => {
+    if (!form.title.trim()) return;
+    if (editEntry) {
+      await sb.from('calendar_entries').update({entry_time:form.time,title:form.title.trim(),note:form.note,emoji:form.emoji}).eq('id',editEntry.id);
+    } else {
+      await sb.from('calendar_entries').insert({trip_id:trip.id,entry_date:showAdd,entry_time:form.time,title:form.title.trim(),note:form.note,emoji:form.emoji});
+    }
+    setForm({time:'',title:'',note:'',emoji:'📍'}); setShowAdd(null); setEditEntry(null); load();
+  };
+
+  const del = async id => { await sb.from('calendar_entries').delete().eq('id',id); load(); };
+
+  const toggleDay = date => setCollapsed(prev=>({...prev,[date]:!prev[date]}));
+
+  return (
+    <div>
+      {days.length===0&&<div className="empty"><div className="empty-icon">📅</div>Kein Datum für die Reise hinterlegt.</div>}
+      {days.map(date=>{
+        const dayEntries = entries.filter(e=>e.entry_date===date).sort((a,b)=>(a.entry_time||'99').localeCompare(b.entry_time||'99'));
+        const isCollapsed = collapsed[date];
+        const d = new Date(date+'T12:00:00');
+        return (
+          <div key={date} className="cal-day-card">
+            <div className="cal-day-header" onClick={()=>toggleDay(date)}>
+              <div>
+                <div className="cal-day-title">{d.toLocaleDateString('de-DE',{weekday:'long'})}</div>
+                <div className="cal-day-date">{d.toLocaleDateString('de-DE',{day:'2-digit',month:'long'})}</div>
+              </div>
+              <div style={{display:'flex',alignItems:'center',gap:8}}>
+                {dayEntries.length>0&&<span style={{fontSize:12,color:'var(--muted)',fontWeight:700}}>{dayEntries.length} Einträge</span>}
+                <button className="btn sm" style={{padding:'4px 10px'}} onClick={e=>{e.stopPropagation();setForm({time:'',title:'',note:'',emoji:'📍'});setEditEntry(null);setShowAdd(date);}}>+</button>
+                <span style={{color:'var(--muted)',fontSize:12}}>{isCollapsed?'▼':'▲'}</span>
+              </div>
+            </div>
+            {!isCollapsed&&(
+              <>
+                {dayEntries.length===0&&<div style={{padding:'12px 14px',fontSize:13,color:'var(--muted)',fontWeight:600}}>Noch keine Einträge.</div>}
+                {dayEntries.map(entry=>(
+                  <div key={entry.id} className="cal-entry">
+                    <div className="cal-time">{entry.entry_time||'—'}</div>
+                    <div style={{fontSize:20,flex:'0 0 24px'}}>{entry.emoji||'📍'}</div>
+                    <div className="cal-entry-body">
+                      <div className="cal-entry-title">{entry.title}</div>
+                      {entry.note&&<div className="cal-entry-note">{entry.note}</div>}
+                    </div>
+                    <button style={{background:'none',border:'none',cursor:'pointer',fontSize:14,color:'var(--muted)',padding:'0 2px'}} onClick={()=>{setForm({time:entry.entry_time||'',title:entry.title,note:entry.note||'',emoji:entry.emoji||'📍'});setEditEntry(entry);setShowAdd(entry.entry_date);}}>✏️</button>
+                    <button className="delete-btn" onClick={()=>del(entry.id)}>✕</button>
+                  </div>
+                ))}
+              </>
+            )}
+          </div>
+        );
+      })}
+
+      {/* Add/Edit modal */}
+      {showAdd&&(
+        <div className="modal-overlay" onClick={e=>e.target===e.currentTarget&&(setShowAdd(null),setEditEntry(null))}>
+          <div className="modal">
+            <div className="modal-title">{editEntry?'Eintrag bearbeiten':'Eintrag für '}{editEntry?'':(new Date(showAdd+'T12:00:00').toLocaleDateString('de-DE',{weekday:'long',day:'2-digit',month:'long'}))}</div>
+            <div className="form-row" style={{display:'grid',gridTemplateColumns:'100px 1fr',gap:8}}>
+              <div><label className="form-label">Uhrzeit</label><input className="input" type="time" value={form.time} onChange={e=>setForm(f=>({...f,time:e.target.value}))} /></div>
+              <div><label className="form-label">Titel *</label><input className="input" value={form.title} onChange={e=>setForm(f=>({...f,title:e.target.value}))} placeholder="z.B. Ankunft Hotel" autoFocus /></div>
+            </div>
+            <div className="form-row">
+              <label className="form-label">Emoji</label>
+              <div style={{display:'flex',gap:6,flexWrap:'wrap'}}>
+                {EMOJIS.map(em=>(
+                  <button key={em} onClick={()=>setForm(f=>({...f,emoji:em}))}
+                    style={{fontSize:20,background:form.emoji===em?'var(--accent-ll)':'var(--surface2)',border:`1.5px solid ${form.emoji===em?'var(--accent)':'var(--border)'}`,borderRadius:8,padding:'4px 6px',cursor:'pointer'}}>
+                    {em}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="form-row"><label className="form-label">Notiz</label><input className="input" value={form.note} onChange={e=>setForm(f=>({...f,note:e.target.value}))} placeholder="Optional" /></div>
+            <div className="modal-actions">
+              <button className="btn secondary" onClick={()=>{setShowAdd(null);setEditEntry(null);}}>Abbrechen</button>
+              <button className="btn" onClick={save}>Speichern</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── DOKUMENTE ──────────────────────────────────────────────
+const DOC_CATS = ['Tickets','Hotel','Versicherung','Ausweise','Sonstiges'];
+
+function DocsTab({ tripId, persons }) {
+  const [docs, setDocs]       = useState([]);
+  const [meta, setMeta]       = useState({});
+  const [loading, setLoad]    = useState(true);
+  const [uploading, setUpl]   = useState(false);
+  const [filterCat, setFCat]  = useState('');
+  const [filterPerson, setFP] = useState('');
+  const [editDoc, setEditDoc] = useState(null);
+  const [editForm, setEF]     = useState({});
+  const [preview, setPreview] = useState(null);
+  const fileRef               = useRef(null);
+  const camRef                = useRef(null);
+
+  const load = useCallback(async () => {
+    const [storage, metaRows] = await Promise.all([
+      sb.storage.from('trip-docs').list(`${tripId}/`,{sortBy:{column:'created_at',order:'desc'}}),
+      sb.from('doc_meta').select('*').eq('trip_id',tripId)
+    ]);
+    setDocs(storage.data||[]);
+    const m = {};
+    (metaRows.data||[]).forEach(r=>{ m[r.filename]=r; });
+    setMeta(m); setLoad(false);
+  },[tripId]);
+  useEffect(()=>{load();},[load]);
+
+  const upload = async (file, fromCamera=false) => {
+    if (!file) return;
+    setUpl(true);
+    const fname = `${Date.now()}_${fromCamera?'foto_'+Date.now()+'.jpg':file.name}`;
+    const { error } = await sb.storage.from('trip-docs').upload(`${tripId}/${fname}`,file);
+    if (!error) await sb.from('doc_meta').insert({trip_id:tripId,filename:fname,display_name:fromCamera?'Foto':file.name,cat:'Sonstiges',person:'',expiry:null});
+    setUpl(false);
+    if (error) { alert('Upload fehlgeschlagen: '+error.message); return; }
+    load();
+  };
+
+  const getUrl = async name => {
+    const { data } = await sb.storage.from('trip-docs').createSignedUrl(`${tripId}/${name}`,3600);
+    return data?.signedUrl||null;
+  };
+
+  const previewDoc = async doc => {
+    const ext = doc.name.split('.').pop().toLowerCase();
+    if (!['jpg','jpeg','png','gif','webp'].includes(ext)) { const u=await getUrl(doc.name); if(u) window.open(u,'_blank'); return; }
+    const url = await getUrl(doc.name);
+    if (url) setPreview({url, name: meta[doc.name]?.display_name || displayName(doc.name)});
+  };
+
+  const deleteDoc = async name => {
+    await sb.storage.from('trip-docs').remove([`${tripId}/${name}`]);
+    await sb.from('doc_meta').delete().eq('trip_id',tripId).eq('filename',name);
+    setDocs(prev=>prev.filter(d=>d.name!==name));
+  };
+
+  const saveMeta = async () => {
+    const existing = meta[editDoc.name];
+    if (existing) {
+      await sb.from('doc_meta').update({display_name:editForm.display_name,cat:editForm.cat,person:editForm.person,expiry:editForm.expiry||null}).eq('id',existing.id);
+    } else {
+      await sb.from('doc_meta').insert({trip_id:tripId,filename:editDoc.name,display_name:editForm.display_name,cat:editForm.cat,person:editForm.person,expiry:editForm.expiry||null});
+    }
+    setEditDoc(null); load();
+  };
+
+  const fmtSize = b => b<1024*1024?`${(b/1024).toFixed(0)} KB`:`${(b/1024/1024).toFixed(1)} MB`;
+  const fileIcon = n => { const e=n.split('.').pop().toLowerCase(); return e==='pdf'?'📄':['jpg','jpeg','png','gif','webp'].includes(e)?'🖼':['doc','docx'].includes(e)?'📝':'📎'; };
+  const displayName = n => n.replace(/^\d+_/,'');
+  const isExpiringSoon = exp => exp && (new Date(exp) - new Date()) < 30*24*3600*1000 && new Date(exp) > new Date();
+  const isExpired = exp => exp && new Date(exp) < new Date();
+
+  const filtered = docs.filter(d=>{
+    const m = meta[d.name]||{};
+    if (filterCat && m.cat !== filterCat) return false;
+    if (filterPerson && m.person !== filterPerson) return false;
+    return true;
+  });
+
+  return (
+    <div>
+      <div style={{display:'flex',gap:8,marginBottom:12,flexWrap:'wrap'}}>
+        <select className="select" style={{flex:1,fontSize:12,padding:'6px 10px'}} value={filterCat} onChange={e=>setFCat(e.target.value)}>
+          <option value="">Alle Kategorien</option>
+          {DOC_CATS.map(c=><option key={c}>{c}</option>)}
+        </select>
+        <select className="select" style={{flex:1,fontSize:12,padding:'6px 10px'}} value={filterPerson} onChange={e=>setFP(e.target.value)}>
+          <option value="">Alle Personen</option>
+          {(persons||[]).map(p=><option key={p}>{p}</option>)}
+        </select>
+      </div>
+      <div className="upload-zone" onClick={()=>fileRef.current.click()}
+        onDragOver={e=>{e.preventDefault();e.currentTarget.classList.add('drag')}}
+        onDragLeave={e=>e.currentTarget.classList.remove('drag')}
+        onDrop={e=>{e.currentTarget.classList.remove('drag');e.preventDefault();if(e.dataTransfer.files[0])upload(e.dataTransfer.files[0]);}}>
+        <div style={{fontSize:32,marginBottom:8}}>{uploading?'⏳':'📤'}</div>
+        <div style={{fontSize:13,color:'var(--muted)',fontWeight:600}}>{uploading?'Wird hochgeladen…':'Datei antippen oder ablegen'}</div>
+      </div>
+      <input ref={fileRef} type="file" style={{display:'none'}} onChange={e=>{if(e.target.files[0])upload(e.target.files[0])}} />
+      <input ref={camRef} type="file" accept="image/*" capture="environment" style={{display:'none'}} onChange={e=>{if(e.target.files[0])upload(e.target.files[0],true)}} />
+      <button className="btn secondary sm" style={{width:'100%',marginBottom:12}} onClick={()=>camRef.current.click()}>📷 Foto aufnehmen</button>
+      {loading&&<div style={{textAlign:'center',color:'var(--muted)',padding:20}}>Lädt…</div>}
+      {!loading&&!filtered.length&&<div className="empty"><div className="empty-icon">📂</div>Noch keine Dokumente.</div>}
+      {filtered.map(doc=>{
+        const m = meta[doc.name]||{};
+        const name = m.display_name || displayName(doc.name);
+        const expired = isExpired(m.expiry);
+        const expiring = isExpiringSoon(m.expiry);
+        return (
+          <div key={doc.name} className="doc-row" style={expired?{borderColor:'var(--red)',background:'#fff5f5'}:expiring?{borderColor:'var(--imp)',background:'#fff8f4'}:{}}>
+            <span style={{fontSize:20,cursor:'pointer'}} onClick={()=>previewDoc(doc)}>{fileIcon(doc.name)}</span>
+            <div className="doc-info" style={{cursor:'pointer'}} onClick={()=>previewDoc(doc)}>
+              <div className="doc-name">{name}</div>
+              <div className="doc-meta">
+                {m.cat&&<span style={{marginRight:6}}>{m.cat}</span>}
+                {m.person&&<span style={{marginRight:6}}>👤 {m.person}</span>}
+                {doc.metadata?.size&&<span style={{marginRight:6}}>{fmtSize(doc.metadata.size)}</span>}
+                {m.expiry&&<span style={{color:expired?'var(--red)':expiring?'var(--imp)':'var(--muted)'}}>{expired?'⚠️ Abgelaufen':expiring?'⚠️ Läuft bald ab':''} {new Date(m.expiry).toLocaleDateString('de-DE')}</span>}
+              </div>
+            </div>
+            <button style={{background:'none',border:'none',cursor:'pointer',fontSize:14,color:'var(--muted)'}} onClick={()=>{setEditDoc(doc);setEF({display_name:name,cat:m.cat||'Sonstiges',person:m.person||'',expiry:m.expiry||''});}}>✏️</button>
+            <button className="delete-btn" onClick={()=>deleteDoc(doc.name)}>✕</button>
+          </div>
+        );
+      })}
+      {editDoc&&(
+        <div className="modal-overlay" onClick={e=>e.target===e.currentTarget&&setEditDoc(null)}>
+          <div className="modal">
+            <div className="modal-title">Dokument bearbeiten</div>
+            <div className="form-row"><label className="form-label">Name</label><input className="input" value={editForm.display_name} onChange={e=>setEF(f=>({...f,display_name:e.target.value}))} /></div>
+            <div className="form-row"><label className="form-label">Kategorie</label>
+              <select className="select" value={editForm.cat} onChange={e=>setEF(f=>({...f,cat:e.target.value}))}>
+                {DOC_CATS.map(c=><option key={c}>{c}</option>)}
+              </select></div>
+            <div className="form-row"><label className="form-label">Person</label>
+              <select className="select" value={editForm.person} onChange={e=>setEF(f=>({...f,person:e.target.value}))}>
+                <option value="">Alle</option>{(persons||[]).map(p=><option key={p}>{p}</option>)}
+              </select></div>
+            <div className="form-row"><label className="form-label">Ablaufdatum</label><input className="input" type="date" value={editForm.expiry} onChange={e=>setEF(f=>({...f,expiry:e.target.value}))} /></div>
+            <div className="modal-actions">
+              <button className="btn secondary" onClick={()=>setEditDoc(null)}>Abbrechen</button>
+              <button className="btn" onClick={saveMeta}>Speichern</button>
+            </div>
+          </div>
+        </div>
+      )}
+      {preview&&(
+        <div className="modal-overlay" onClick={()=>setPreview(null)} style={{alignItems:'center'}}>
+          <div style={{background:'var(--surface)',borderRadius:16,padding:16,width:'95%',maxWidth:480}}>
+            <div style={{fontWeight:800,fontSize:16,marginBottom:10}}>{preview.name}</div>
+            <img src={preview.url} alt={preview.name} style={{width:'100%',borderRadius:10}} />
+            <button className="btn secondary" style={{width:'100%',marginTop:12}} onClick={()=>setPreview(null)}>Schließen</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── TODO COMMENTS ──────────────────────────────────────────
+function TodoComments({ todoId, person }) {
+  const [comments, setComments] = useState([]);
+  const [text, setText]         = useState('');
+
+  const load = useCallback(async () => {
+    const { data } = await sb.from('todo_comments').select('*').eq('todo_id',todoId).order('created_at');
+    setComments(data||[]);
+  },[todoId]);
+  useEffect(()=>{load();},[load]);
+
+  const add = async () => {
+    if (!text.trim()) return;
+    await sb.from('todo_comments').insert({todo_id:todoId,person,text:text.trim()});
+    setText(''); load();
+  };
+
+  return (
+    <div style={{background:'var(--surface2)',borderRadius:10,padding:'8px 12px',marginBottom:6,marginLeft:32}}>
+      {comments.map(c=>(
+        <div key={c.id} style={{marginBottom:6}}>
+          <span style={{fontSize:11,fontWeight:700,color:'var(--accent)'}}>{c.person}: </span>
+          <span style={{fontSize:13,fontWeight:600}}>{c.text}</span>
+        </div>
+      ))}
+      <div style={{display:'flex',gap:6,marginTop:6}}>
+        <input className="input" style={{flex:1,padding:'6px 10px',fontSize:13}} value={text}
+          onChange={e=>setText(e.target.value)} placeholder="Kommentar…"
+          onKeyDown={e=>e.key==='Enter'&&add()} />
+        <button className="quick-add-btn" style={{width:28,height:28,fontSize:14}} onClick={add}>+</button>
+      </div>
+    </div>
+  );
+}
+
+// ── CHAT TAB ───────────────────────────────────────────────
+function ChatTab({ tripId, activePerson }) {
+  const [messages, setMessages] = useState([]);
+  const [text, setText]         = useState('');
+  const bottomRef               = useRef(null);
+
+  const load = useCallback(async () => {
+    const { data } = await sb.from('chat_messages').select('*').eq('trip_id',tripId).order('created_at').limit(100);
+    setMessages(data||[]);
+  },[tripId]);
+
+  useEffect(()=>{
+    load();
+    const ch = sb.channel(`chat_${tripId}`)
+      .on('postgres_changes',{event:'INSERT',schema:'public',table:'chat_messages',filter:`trip_id=eq.${tripId}`},
+        payload=>setMessages(prev=>[...prev,payload.new]))
+      .subscribe();
+    return ()=>sb.removeChannel(ch);
+  },[tripId,load]);
+
+  useEffect(()=>{ bottomRef.current?.scrollIntoView({behavior:'smooth'}); },[messages]);
+
+  const send = async () => {
+    if (!text.trim()) return;
+    await sb.from('chat_messages').insert({trip_id:tripId,person:activePerson,text:text.trim()});
+    setText('');
+  };
+
+  const fmtTime = ts => new Date(ts).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});
+
+  return (
+    <div style={{display:'flex',flexDirection:'column',height:'100%'}}>
+      <div style={{flex:1,overflowY:'auto',padding:'14px 14px 0'}}>
+        {messages.length===0&&<div className="empty"><div className="empty-icon">💬</div>Noch keine Nachrichten.</div>}
+        {messages.map(m=>(
+          <div key={m.id} className={"chat-bubble "+(m.person===activePerson?'mine':'other')}>
+            <div className="chat-name" style={{color:m.person===activePerson?'rgba(255,255,255,0.8)':'var(--accent)'}}>{m.person}</div>
+            <div className="chat-text">{m.text}</div>
+            <div className="chat-time">{fmtTime(m.created_at)}</div>
+          </div>
+        ))}
+        <div ref={bottomRef}/>
+      </div>
+      <div className="chat-input-row">
+        <input className="input" style={{flex:1}} value={text} onChange={e=>setText(e.target.value)}
+          placeholder="Nachricht…" onKeyDown={e=>e.key==='Enter'&&send()} />
+        <button className="quick-add-btn" onClick={send}>➤</button>
+      </div>
+    </div>
+  );
+}
+
+// ── MASTERLISTE INLINE ─────────────────────────────────────
+function MasterlistInline({ person, tripId, profileId }) {
+  const [items, setItems]  = useState([]);
+  const [loading, setLoad] = useState(true);
+  const [newLabel, setNL]  = useState('');
+  const [newImp, setNI]    = useState(false);
+
+  const load = useCallback(async () => {
+    const { data } = await sb.from('master_items').select('*').eq('person',person).eq('profile_id',profileId).order('label');
+    setItems(data||[]); setLoad(false);
+  },[person,profileId]);
+  useEffect(()=>{setLoad(true);load();},[load]);
+
+  const addItem = async () => {
+    if (!newLabel.trim()) return;
+    const { data, error } = await sb.from('master_items').insert({person,label:newLabel.trim(),important:newImp,category:'Sonstiges',profile_id:profileId}).select().single();
+    if (!error&&data) setItems(prev=>[...prev,data].sort((a,b)=>a.label.localeCompare(b.label)));
+    setNL(''); setNI(false);
+  };
+  const deleteItem = async id => { await sb.from('master_items').delete().eq('id',id); setItems(prev=>prev.filter(i=>i.id!==id)); };
+  const copyFromTrip = async () => {
+    const { data:ti } = await sb.from('pack_items').select('label,important').eq('trip_id',tripId).eq('person',person);
+    if (!ti||!ti.length) { alert('Keine Items in Packliste.'); return; }
+    const ex = new Set(items.map(i=>i.label.toLowerCase()));
+    const ins = ti.filter(i=>!ex.has(i.label.toLowerCase())).map(i=>({person,label:i.label,important:i.important,category:i.category||'Sonstiges',profile_id:profileId}));
+    if (!ins.length) { alert('Alle Items bereits vorhanden.'); return; }
+    const { data } = await sb.from('master_items').insert(ins).select();
+    if (data) setItems(prev=>[...prev,...data].sort((a,b)=>a.label.localeCompare(b.label)));
+    alert(`${ins.length} Items hinzugefügt.`);
+  };
+  const importToTrip = async () => {
+    const { data:ex } = await sb.from('pack_items').select('label').eq('trip_id',tripId).eq('person',person);
+    const exL = new Set((ex||[]).map(i=>i.label.toLowerCase()));
+    const ins = items.filter(i=>!exL.has(i.label.toLowerCase())).map(i=>({trip_id:tripId,person,label:i.label,important:i.important,category:i.category||'Sonstiges',checked:false}));
+    if (!ins.length) { alert('Alle bereits in Packliste.'); return; }
+    const { error } = await sb.from('pack_items').insert(ins);
+    if (error) { alert('Fehler: '+error.message); return; }
+    alert(`${ins.length} Items in Packliste übernommen.`);
+  };
+
+  return (
+    <div>
+      <p style={{fontSize:13,color:'var(--muted)',fontWeight:600,marginBottom:12}}>
+        Vorlage für <strong style={{color:'var(--text)'}}>{person}</strong> — gilt für alle deine Reisen.
+      </p>
+      <div className="quick-add" style={{marginBottom:12}}>
+        <input className="quick-add-input" value={newLabel} onChange={e=>setNL(e.target.value)}
+          placeholder="Item zur Vorlage…" onKeyDown={e=>e.key==='Enter'&&addItem()} />
+        <button className={`quick-imp ${newImp?'on':''}`} onClick={()=>setNI(!newImp)}>⭐</button>
+        <button className="quick-add-btn" onClick={addItem}>+</button>
+      </div>
+      <div style={{display:'flex',gap:8,marginBottom:14,flexWrap:'wrap'}}>
+        <button className="btn sm secondary" onClick={copyFromTrip}>⬆️ Aus Packliste</button>
+        {items.length>0&&<button className="btn sm" onClick={importToTrip}>⬇️ In Packliste</button>}
+      </div>
+      {loading&&<div style={{color:'var(--muted)',textAlign:'center',padding:20}}>Lädt…</div>}
+      {!loading&&!items.length&&<div className="empty"><div className="empty-icon">📝</div>Noch leer.</div>}
+      {items.map(item=>(
+        <div key={item.id} className={`item-row ${item.important?'important':''}`}>
+          <span className="item-label">{item.label}</span>
+          {item.important&&<span style={{fontSize:12,color:'var(--imp)',fontWeight:800}}>⭐</span>}
+          <button className="btn sm secondary" style={{padding:'3px 10px',fontSize:12,flexShrink:0}} onClick={async()=>{
+            const { data:ex } = await sb.from('pack_items').select('label').eq('trip_id',tripId).eq('person',person);
+            const exL = new Set((ex||[]).map(i=>i.label.toLowerCase()));
+            if (exL.has(item.label.toLowerCase())) { alert('Bereits in Packliste.'); return; }
+            await sb.from('pack_items').insert({trip_id:tripId,person,label:item.label,important:item.important,category:item.category||'Sonstiges',checked:false,qty:1});
+            alert(`"${item.label}" zur Packliste hinzugefügt.`);
+          }}>+</button>
+          <button className="delete-btn vis" style={{opacity:1}} onClick={()=>deleteItem(item.id)}>✕</button>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// ── PIN ENTRY ──────────────────────────────────────────────
+function PinEntry({ person, onSuccess, onCancel }) {
+  const [pin, setPin] = useState('');
+  const [error, setError] = useState(false);
+
+  const press = async (digit) => {
+    if (digit === 'DEL') { setPin(p=>p.slice(0,-1)); setError(false); return; }
+    const next = pin + digit;
+    setPin(next);
+    if (next.length === 4) {
+      // Verify against DB
+      const { data } = await sb.from('trip_person_profiles')
+        .select('pin').eq('person_name', person).single();
+      if (data?.pin === next) {
+        onSuccess();
+      } else {
+        setError(true);
+        setTimeout(()=>{ setPin(''); setError(false); }, 600);
+      }
+    }
+  };
+
+  return (
+    <div style={{padding:28,maxWidth:320,margin:'0 auto'}}>
+      <div style={{fontWeight:800,fontSize:20,marginBottom:4,textAlign:'center'}}>🔒 {person}</div>
+      <div style={{fontSize:13,color:'var(--muted)',fontWeight:600,marginBottom:8,textAlign:'center'}}>PIN eingeben</div>
+      <div className="pin-dots">
+        {[0,1,2,3].map(i=><div key={i} className={`pin-dot ${i<pin.length?'filled':''}`} style={error?{borderColor:'#e05555',background:i<pin.length?'#e05555':'none'}:{}}/>)}
+      </div>
+      {error&&<div style={{textAlign:'center',color:'#e05555',fontSize:13,fontWeight:700,marginBottom:8}}>Falscher PIN</div>}
+      <div className="pin-grid">
+        {['1','2','3','4','5','6','7','8','9','','0','DEL'].map((k,i)=>(
+          k===''
+            ? <div key={i}/>
+            : <button key={i} className="pin-key" onClick={()=>press(k)}>{k==='DEL'?'⌫':k}</button>
+        ))}
+      </div>
+      {onCancel&&<button className="btn secondary" style={{width:'100%',marginTop:16}} onClick={onCancel}>Abbrechen</button>}
+    </div>
+  );
+}
+
+// ── SET PIN MODAL ──────────────────────────────────────────
+function SetPinModal({ person, tripId, onClose }) {
+  const [step, setStep]   = useState('choose'); // choose | enter | confirm
+  const [pin1, setPin1]   = useState('');
+  const [pin2, setPin2]   = useState('');
+  const [error, setError] = useState('');
+
+  const press = async (digit) => {
+    const current = step==='enter' ? pin1 : pin2;
+    const setter  = step==='enter' ? setPin1 : setPin2;
+    if (digit==='DEL') { setter(p=>p.slice(0,-1)); setError(''); return; }
+    const next = current + digit;
+    setter(next);
+    if (next.length===4) {
+      if (step==='enter') {
+        setTimeout(()=>setStep('confirm'), 200);
+      } else {
+        if (next===pin1) {
+          // Save PIN
+          await sb.from('trip_person_profiles').update({pin:pin1}).eq('person_name',person).eq('trip_id',tripId);
+          onClose(true);
+        } else {
+          setError('PINs stimmen nicht überein');
+          setTimeout(()=>{ setPin2(''); setError(''); }, 600);
+        }
+      }
+    }
+  };
+
+  const removePin = async () => {
+    await sb.from('trip_person_profiles').update({pin:null}).eq('person_name',person).eq('trip_id',tripId);
+    onClose(true);
+  };
+
+  if (step==='choose') return (
+    <div style={{padding:'0 0 8px'}}>
+      <div className="modal-title">🔒 PIN für {person}</div>
+      <p style={{fontSize:13,color:'var(--muted)',fontWeight:600,marginBottom:16}}>
+        Schütze deine Packliste mit einem 4-stelligen PIN. Optional — nur du kannst ihn eingeben.
+      </p>
+      <button className="btn full" onClick={()=>setStep('enter')}>PIN setzen</button>
+      <button className="btn full secondary" style={{marginTop:8}} onClick={removePin}>PIN entfernen</button>
+      <button className="btn full secondary" style={{marginTop:8}} onClick={()=>onClose(false)}>Abbrechen</button>
+    </div>
+  );
+
+  return (
+    <div>
+      <div className="modal-title">{step==='enter'?'PIN wählen':'PIN bestätigen'}</div>
+      <div className="pin-dots">
+        {[0,1,2,3].map(i=>{
+          const cur = step==='enter'?pin1:pin2;
+          return <div key={i} className={`pin-dot ${i<cur.length?'filled':''}`} style={error?{borderColor:'#e05555',background:i<cur.length?'#e05555':'none'}:{}} />;
+        })}
+      </div>
+      {error&&<div style={{textAlign:'center',color:'#e05555',fontSize:13,fontWeight:700,marginBottom:8}}>{error}</div>}
+      <div className="pin-grid">
+        {['1','2','3','4','5','6','7','8','9','','0','DEL'].map((k,i)=>(
+          k==='' ? <div key={i}/> : <button key={i} className="pin-key" onClick={()=>press(k)}>{k==='DEL'?'⌫':k}</button>
+        ))}
+      </div>
+      <button className="btn secondary" style={{width:'100%',marginTop:16}} onClick={()=>onClose(false)}>Abbrechen</button>
+    </div>
+  );
+}
+
+
+
+// ── TEMPLATES ──────────────────────────────────────────────
+const PACK_TEMPLATES = {
+  '🏖 Strand': {
+    'Kleidung': ['Badehose/Bikini','Strandkleid','T-Shirts','Shorts','Flipflops','Abendkleidung'],
+    'Bad & Körper': ['Sonnencreme LSF50','After-Sun','Shampoo','Duschgel','Rasierer','Deodorant'],
+    'Technik': ['Ladekabel','Powerbank','Kamera','Wasserdichhte Tasche'],
+    'Dokumente': ['Reisepass','Krankenversicherungskarte','Buchungsbestätigung','Bargeld'],
+    'Sonstiges': ['Strandtuch','Sonnenbrille','Buch/E-Reader','Wasserlflasche'],
+  },
+  '🏙 Städtereise': {
+    'Kleidung': ['Bequeme Schuhe','Jeans','T-Shirts','Jacke','Smartes Outfit für Abends'],
+    'Bad & Körper': ['Shampoo','Duschgel','Deodorant','Zahnbürste','Rasierer'],
+    'Technik': ['Ladekabel','Powerbank','Kopfhörer','Reiseadapter'],
+    'Dokumente': ['Reisepass','Krankenversicherungskarte','Buchungsbestätigung','Stadtplan'],
+    'Sonstiges': ['Rucksack','Wasserlflasche','Regenjacke','Stadtführer'],
+  },
+  '🥾 Wandern': {
+    'Kleidung': ['Wanderschuhe','Wanderhose','Funktionsshirts','Fleecejacke','Regenjacke','Mütze','Handschuhe'],
+    'Bad & Körper': ['Sonnencreme','Lippenpflege','Blasenpflaster','Insektenschutz'],
+    'Technik': ['Ladekabel','Powerbank','GPS/Karte','Taschenlampe'],
+    'Dokumente': ['Reisepass','Krankenversicherungskarte','Notfallkontakte'],
+    'Sonstiges': ['Rucksack','Trinkflasche','Erste-Hilfe-Set','Energieriegel','Trekkingstöcke'],
+  },
+};
+
+function TemplatesModal({ tripId, activePerson, categories, onClose, onImported }) {
+  const [selected, setSelected] = useState(null);
+  const [loading, setLoad] = useState(false);
+
+  const importTemplate = async () => {
+    if (!selected) return;
+    setLoad(true);
+    const tmpl = PACK_TEMPLATES[selected];
+    const items = [];
+    for (const [cat, labels] of Object.entries(tmpl)) {
+      for (const label of labels) {
+        items.push({trip_id:tripId,person:activePerson,label,category:cat,important:false,checked:false});
+      }
+    }
+    // Only import items not already in list
+    const { data:existing } = await sb.from('pack_items').select('label').eq('trip_id',tripId).eq('person',activePerson);
+    const exLabels = new Set((existing||[]).map(i=>i.label.toLowerCase()));
+    const toInsert = items.filter(i=>!exLabels.has(i.label.toLowerCase()));
+    if (toInsert.length>0) await sb.from('pack_items').insert(toInsert);
+    setLoad(false);
+    alert(`${toInsert.length} Items aus Vorlage "${selected}" hinzugefügt.`);
+    onImported();
+    onClose();
+  };
+
+  return (
+    <div className="modal-overlay" onClick={e=>e.target===e.currentTarget&&onClose()}>
+      <div className="modal">
+        <div className="modal-title">📋 Packlisten-Vorlage</div>
+        <p style={{fontSize:13,color:'var(--muted)',fontWeight:600,marginBottom:16}}>Wähle einen Reisetyp als Startpunkt für {activePerson}.</p>
+        {Object.keys(PACK_TEMPLATES).map(key=>(
+          <div key={key} onClick={()=>setSelected(key)}
+            style={{background:selected===key?'var(--surface2)':'var(--surface)',border:`1.5px solid ${selected===key?'var(--accent)':'var(--border)'}`,borderRadius:12,padding:'12px 14px',marginBottom:8,cursor:'pointer'}}>
+            <div style={{fontWeight:800,fontSize:15}}>{key}</div>
+            <div style={{fontSize:12,color:'var(--muted)',fontWeight:600,marginTop:2}}>
+              {Object.values(PACK_TEMPLATES[key]).flat().length} Items in {Object.keys(PACK_TEMPLATES[key]).length} Kategorien
+            </div>
+          </div>
+        ))}
+        <div className="modal-actions">
+          <button className="btn secondary" onClick={onClose}>Abbrechen</button>
+          <button className="btn" onClick={importTemplate} disabled={!selected||loading}>{loading?'…':'Laden'}</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── SETUP ──────────────────────────────────────────────────
+function SetupScreen({ onCreate, onJoin, profile }) {
+  const [mode, setMode]         = useState(null);
+  const [tripName, setTripName] = useState('');
+  const [origin, setOrigin]     = useState('');
+  const [dest, setDest]         = useState('');
+  const [stops, setStops]       = useState([]);
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo]     = useState('');
+  const [persons, setPersons]   = useState(['']);
+  const [joinCode, setJoinCode] = useState('');
+  const [loading, setLoading]   = useState(false);
+  const [recent, setRecent]     = useState(loadRecent);
+
+  const setPerson = (i,v) => setPersons(p=>p.map((x,idx)=>idx===i?v:x));
+  const addPerson = () => setPersons(p=>[...p,'']);
+  const removePerson = i => setPersons(p=>p.filter((_,idx)=>idx!==i));
+  const addStop = () => setStops(s=>[...s,'']);
+  const setStop = (i,v) => setStops(s=>s.map((x,idx)=>idx===i?v:x));
+  const removeStop = i => setStops(s=>s.filter((_,idx)=>idx!==i));
+
+  const handleCreate = async () => {
+    const valid = persons.map(p=>p.trim()).filter(Boolean);
+    if (!tripName.trim()||!dateFrom||!valid.length) { alert('Bitte Reisename, Startdatum und mindestens eine Person angeben.'); return; }
+    setLoading(true);
+    const { data, error } = await sb.from('trips').insert({
+      room_code:genCode(), name:tripName.trim(), origin:origin.trim(),
+      destination:dest.trim(), stops:stops.map(s=>s.trim()).filter(Boolean),
+      date_from:dateFrom, date_to:dateTo||null, persons:valid
+    }).select().single();
+    setLoading(false);
+    if (error) { alert('Fehler: '+error.message); return; }
+    // Auto-claim first person for creator
+    if (valid.length>0 && profile) {
+      await sb.from('trip_person_profiles').upsert({trip_id:data.id,person_name:valid[0],profile_id:profile.id});
+    }
+    saveRecent(data); onCreate(data, valid[0]);
+  };
+
+  const handleJoin = async () => {
+    const code = joinCode.trim().toUpperCase();
+    const { data, error } = await sb.from('trips').select('*').eq('room_code',code).single();
+    if (error||!data) { alert('Reise nicht gefunden.'); return; }
+    saveRecent(data); onJoin(data);
+  };
+
+  const openRecent = async r => {
+    const { data, error } = await sb.from('trips').select('*').eq('id',r.id).single();
+    if (error||!data) { alert('Reise nicht mehr gefunden.'); removeRecent(r.id); setRecent(loadRecent()); return; }
+    saveRecent(data); onJoin(data);
+  };
+  const deleteRecent = (id,e) => { e.stopPropagation(); removeRecent(id); setRecent(loadRecent()); };
+
+  if (!mode) return (
+    <div className="setup" style={{justifyContent:'flex-start',paddingTop:52}}>
+      <div style={{fontSize:52}}>🧳</div>
+      <div style={{fontWeight:800,fontSize:32,color:'var(--accent)'}}>Packito</div>
+      <div style={{color:'var(--muted)',fontSize:14,fontWeight:600,marginBottom:24}}>Urlaubsvorbereitung für alle</div>
+      {recent.length>0&&(
+        <div style={{width:'100%',marginBottom:20}}>
+          <div style={{fontSize:11,fontWeight:700,color:'var(--muted)',textTransform:'uppercase',letterSpacing:'0.07em',marginBottom:8}}>Zuletzt geöffnet</div>
+          {recent.map(r=>(
+            <div key={r.id} onClick={()=>openRecent(r)}
+              style={{background:'var(--surface)',border:'1.5px solid var(--border)',borderRadius:12,padding:'12px 14px',marginBottom:8,cursor:'pointer',display:'flex',alignItems:'center',gap:10}}>
+              <span style={{fontSize:20}}>✈️</span>
+              <div style={{flex:1}}>
+                <div style={{fontWeight:800,fontSize:14}}>{r.name}</div>
+                <div style={{fontSize:12,color:'var(--muted)',fontWeight:600}}>
+                  {r.destination||''}{r.date_from?(r.destination?' · ':'')+new Date(r.date_from).toLocaleDateString('de-DE',{day:'2-digit',month:'short',year:'numeric'}):''}
+                </div>
+              </div>
+              <button onClick={e=>deleteRecent(r.id,e)} style={{background:'none',border:'none',color:'var(--muted)',fontSize:18,cursor:'pointer',padding:'2px 6px',borderRadius:6}}>✕</button>
+            </div>
+          ))}
+        </div>
+      )}
+      <button className="btn full" onClick={()=>setMode('create')}>+ Neue Reise erstellen</button>
+      <button className="btn full secondary" onClick={()=>setMode('join')}>Mit Code beitreten</button>
+    </div>
+  );
+
+  if (mode==='join') return (
+    <div style={{padding:28}}>
+      <div className="modal-title">Reise beitreten</div>
+      <div className="form-row">
+        <label className="form-label">Raumcode</label>
+        <input className="input" style={{textTransform:'uppercase',letterSpacing:4,fontSize:20,textAlign:'center'}}
+          value={joinCode} onChange={e=>setJoinCode(e.target.value)} placeholder="ABC123" />
+      </div>
+      <div className="modal-actions">
+        <button className="btn secondary" onClick={()=>setMode(null)}>Zurück</button>
+        <button className="btn" onClick={handleJoin}>Beitreten</button>
+      </div>
+    </div>
+  );
+
+  return (
+    <div style={{padding:24,overflowY:'auto',maxHeight:'100dvh'}}>
+      <div className="modal-title">✈️ Neue Reise</div>
+      <div className="form-row"><label className="form-label">Reisename *</label><input className="input" value={tripName} onChange={e=>setTripName(e.target.value)} placeholder="z.B. Dublin 2026" /></div>
+      <div className="form-row"><label className="form-label">Start</label><input className="input" value={origin} onChange={e=>setOrigin(e.target.value)} placeholder="z.B. Berlin" /></div>
+      {stops.map((s,i)=>(
+        <div key={i} className="form-row" style={{display:'flex',gap:8}}>
+          <div style={{flex:1}}><label className="form-label">Zwischenstopp {i+1}</label><input className="input" value={s} onChange={e=>setStop(i,e.target.value)} placeholder="z.B. Amsterdam" /></div>
+          <button className="icon-btn" style={{alignSelf:'flex-end',flexShrink:0}} onClick={()=>removeStop(i)}>✕</button>
+        </div>
+      ))}
+      <button className="btn secondary sm" style={{marginBottom:12}} onClick={addStop}>+ Zwischenstopp</button>
+      <div className="form-row"><label className="form-label">Ziel</label><input className="input" value={dest} onChange={e=>setDest(e.target.value)} placeholder="z.B. Dublin, Irland" /></div>
+      <div className="form-row" style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8}}>
+        <div><label className="form-label">Abreise *</label><input className="input" type="date" value={dateFrom} onChange={e=>setDateFrom(e.target.value)} /></div>
+        <div><label className="form-label">Rückkehr</label><input className="input" type="date" value={dateTo} onChange={e=>setDateTo(e.target.value)} /></div>
+      </div>
+      <div className="form-row">
+        <label className="form-label">Personen *</label>
+        {persons.map((p,i)=>(
+          <div key={i} style={{display:'flex',gap:8,marginBottom:6}}>
+            <input className="input" value={p} onChange={e=>setPerson(i,e.target.value)} placeholder={`Person ${i+1}`} />
+            {persons.length>1&&<button className="icon-btn" style={{flexShrink:0}} onClick={()=>removePerson(i)}>✕</button>}
+          </div>
+        ))}
+        <button className="btn secondary sm" style={{marginTop:4}} onClick={addPerson}>+ Person hinzufügen</button>
+      </div>
+      <div className="modal-actions">
+        <button className="btn secondary" onClick={()=>setMode(null)}>Zurück</button>
+        <button className="btn" onClick={handleCreate} disabled={loading}>{loading?'…':'Erstellen'}</button>
+      </div>
+    </div>
+  );
+}
+
+// ── EDIT TRIP MODAL ────────────────────────────────────────
+function EditTripModal({ trip, onSave, onClose }) {
+  const [tripName, setTripName] = useState(trip.name||'');
+  const [origin, setOrigin]     = useState(trip.origin||'');
+  const [dest, setDest]         = useState(trip.destination||'');
+  const [stops, setStops]       = useState(trip.stops||[]);
+  const [dateFrom, setDateFrom] = useState(trip.date_from||'');
+  const [dateTo, setDateTo]     = useState(trip.date_to||'');
+  const [loading, setLoad]      = useState(false);
+
+  const addStop = () => setStops(s=>[...s,'']);
+  const setStop = (i,v) => setStops(s=>s.map((x,idx)=>idx===i?v:x));
+  const removeStop = i => setStops(s=>s.filter((_,idx)=>idx!==i));
+
+  const save = async () => {
+    if (!tripName.trim()||!dateFrom) { alert('Reisename und Startdatum sind Pflichtfelder.'); return; }
+    setLoad(true);
+    const { data, error } = await sb.from('trips').update({
+      name:tripName.trim(), origin:origin.trim(), destination:dest.trim(),
+      stops:stops.map(s=>s.trim()).filter(Boolean),
+      date_from:dateFrom, date_to:dateTo||null
+    }).eq('id',trip.id).select().single();
+    setLoad(false);
+    if (error) { alert('Fehler: '+error.message); return; }
+    onSave(data);
+  };
+
+  return (
+    <div className="modal-overlay" onClick={e=>e.target===e.currentTarget&&onClose()}>
+      <div className="modal">
+        <div className="modal-title">✏️ Reise bearbeiten</div>
+        <div className="form-row"><label className="form-label">Reisename *</label><input className="input" value={tripName} onChange={e=>setTripName(e.target.value)} /></div>
+        <div className="form-row"><label className="form-label">Start</label><input className="input" value={origin} onChange={e=>setOrigin(e.target.value)} placeholder="z.B. Berlin" /></div>
+        {stops.map((s,i)=>(
+          <div key={i} className="form-row" style={{display:'flex',gap:8}}>
+            <div style={{flex:1}}><label className="form-label">Stopp {i+1}</label><input className="input" value={s} onChange={e=>setStop(i,e.target.value)} placeholder="z.B. Amsterdam" /></div>
+            <button className="icon-btn" style={{alignSelf:'flex-end',flexShrink:0}} onClick={()=>removeStop(i)}>✕</button>
+          </div>
+        ))}
+        <button className="btn secondary sm" style={{marginBottom:12}} onClick={addStop}>+ Zwischenstopp</button>
+        <div className="form-row"><label className="form-label">Ziel</label><input className="input" value={dest} onChange={e=>setDest(e.target.value)} placeholder="z.B. Dublin" /></div>
+        <div className="form-row" style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8}}>
+          <div><label className="form-label">Abreise *</label><input className="input" type="date" value={dateFrom} onChange={e=>setDateFrom(e.target.value)} /></div>
+          <div><label className="form-label">Rückkehr</label><input className="input" type="date" value={dateTo} onChange={e=>setDateTo(e.target.value)} /></div>
+        </div>
+        <div className="modal-actions">
+          <button className="btn secondary" onClick={onClose}>Abbrechen</button>
+          <button className="btn" onClick={save} disabled={loading}>{loading?'…':'Speichern'}</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── MAIN APP ───────────────────────────────────────────────
+function App() {
+  const [profile, setProfile]         = useState(loadProfile);
+  const [showProfileModal, setSPM]    = useState(false);
+  const [trip, setTrip]               = useState(null);
+  const [claimPending, setClaimPending] = useState(false); // show PersonClaim after join
+  const [tab, setTab]                 = useState('overview');
+  const [packItems, setPack]          = useState([]);
+  const [todos, setTodos]             = useState([]);
+  const [activePerson, setAP]         = useState(null);
+  const [version, setVersion]         = useState('');
+  const [showSettings, setShowSettings] = useState(false);
+  const [showAddTodo, setShowAddTodo]   = useState(false);
+  const [showNotes, setShowNotes]       = useState(false);
+  const [showAddPerson, setShowAddPerson] = useState(false);
+  const [newPersonName, setNPN]         = useState('');
+  const [showEditTrip, setShowEditTrip] = useState(false);
+  const [categories, setCategories]     = useState(DEFAULT_CATS);
+  const [qaCategory, setQaCategory]     = useState('Sonstiges');
+  const [showAddCat, setShowAddCat]     = useState(false);
+  const [newCatName, setNewCatName]     = useState('');
+  const [showTemplates, setShowTemplates] = useState(false);
+  const [showBulkImport, setShowBulkImport] = useState(false);
+  const [bulkText, setBulkText] = useState('');
+  const [editItem, setEditItem] = useState(null);
+  const [editItemForm, setEIF] = useState({});
+  const [claimedPerson, setClaimedPerson] = useState(null);
+  const [showLog, setShowLog] = useState(false);
+  const [logEntries, setLogEntries] = useState([]);
+  const [packSearch, setPackSearch] = useState('');
+  const [todoFilter, setTodoFilter]       = useState('');
+  const [todoSort, setTodoSort]           = useState('created');
+  const [editTodo, setEditTodo]           = useState(null);
+  const [editTodoForm, setETF]            = useState({});
+  const [todoComments, setTodoComments]   = useState({});
+  const [pinPerson, setPinPerson]       = useState(null); // person whose PIN screen is showing
+  const [pinUnlocked, setPinUnlocked]   = useState({}); // {personName: true}
+  const [showSetPin, setShowSetPin]     = useState(null); // person name
+  const [notes, setNotes]               = useState('');
+  const [notesDraft, setNotesDraft]     = useState('');
+
+  const [qaLabel, setQaLabel] = useState('');
+  const [qaImp, setQaImp]     = useState(false);
+  const qaRef = useRef(null);
+
+  const [ntText, setNtText] = useState('');
+  const [ntPrio, setNtPrio] = useState('mittel');
+  const [ntDue, setNtDue]   = useState('');
+  const [ntWho, setNtWho]   = useState('');
+
+  useEffect(()=>{
+    fetch('version.txt').then(r=>r.text()).then(t=>setVersion(t.trim())).catch(()=>{});
+    // Supabase Keep-Alive: verhindert Pause nach 7 Tagen Inaktivität
+    sb.from('trips').select('id').limit(1).then(()=>{}, ()=>{});
+  },[]);
+
+  // Auto-open last trip
+  useEffect(()=>{
+    if (!profile) return;
+    const lastId = localStorage.getItem(LS_LAST);
+    if (!lastId) return;
+    sb.from('trips').select('*').eq('id',lastId).single().then(async ({data})=>{
+      if (data) {
+        try {
+          const pp = await sb.from('trip_person_profiles').select('person_name').eq('trip_id',data.id).eq('profile_id',profile.id).single();
+          const cp = pp?.data?.person_name || data.persons[0];
+          setAP(cp); setClaimedPerson(cp);
+        } catch(e) {
+          setAP(data.persons[0]);
+        }
+        setNotes(data.notes||'');
+        setTrip(data);
+      }
+    }).catch(()=>{});
+  },[profile]);
+
+  const loadData = useCallback(async tripId=>{
+    const [{data:p},{data:t}] = await Promise.all([
+      sb.from('pack_items').select('*').eq('trip_id',tripId).order('created_at',{ascending:false}),
+      sb.from('todos').select('*').eq('trip_id',tripId).order('created_at'),
+    ]);
+    setPack(p||[]); setTodos(t||[]);
+  },[]);
+
+  useEffect(()=>{
+    if (!trip) return;
+    loadData(trip.id);
+    const ch1 = sb.channel(`pack_${trip.id}`)
+      .on('postgres_changes',{event:'INSERT',schema:'public',table:'pack_items',filter:`trip_id=eq.${trip.id}`},()=>loadData(trip.id))
+      .on('postgres_changes',{event:'DELETE',schema:'public',table:'pack_items',filter:`trip_id=eq.${trip.id}`},()=>loadData(trip.id))
+      .on('postgres_changes',{event:'UPDATE',schema:'public',table:'pack_items',filter:`trip_id=eq.${trip.id}`},payload=>{
+        // Only update the changed item in place, don't re-sort
+        setPack(prev=>prev.map(i=>i.id===payload.new.id?{...i,...payload.new}:i));
+      })
+      .subscribe();
+    const ch2 = sb.channel(`todos_${trip.id}`)
+      .on('postgres_changes',{event:'*',schema:'public',table:'todos',filter:`trip_id=eq.${trip.id}`},()=>loadData(trip.id)).subscribe();
+    return ()=>{ sb.removeChannel(ch1); sb.removeChannel(ch2); };
+  },[trip,loadData]);
+
+  // Creator: direct entry, person already set
+  const handleCreate = (t, firstPerson) => { const cp = firstPerson||t.persons[0]; setTrip(t); setAP(cp); setClaimedPerson(cp); setNotes(t.notes||''); };
+
+  // Joiner: check if already claimed, else show claim screen
+  const handleJoin = async t => {
+    setTrip(t); setNotes(t.notes||'');
+    const { data:pp } = await sb.from('trip_person_profiles').select('person_name').eq('trip_id',t.id).eq('profile_id',profile.id).single();
+    if (pp?.person_name) {
+      setAP(pp.person_name);
+    } else {
+      setClaimPending(true);
+    }
+  };
+
+  const handleClaim = (personName, updatedTrip) => {
+    setAP(personName); setClaimedPerson(personName);
+    if (updatedTrip) setTrip(updatedTrip);
+    setClaimPending(false);
+  };
+
+  const addPackItem = async () => {
+    if (!qaLabel.trim()) return;
+    const { error } = await sb.from('pack_items').insert({trip_id:trip.id,person:activePerson,label:qaLabel.trim(),important:qaImp,checked:false,category:qaCategory,qty:1});
+    if (error) { alert('Fehler: '+error.message); return; }
+    logActivity(trip.id, activePerson, 'pack_add', qaLabel.trim());
+    setQaLabel(''); setQaImp(false); setQaCategory('Sonstiges');
+    qaRef.current&&qaRef.current.focus();
+  };
+  const bulkImport = async () => {
+    if (!bulkText.trim()) return;
+    // Parse lines - strip bullets, numbers, dashes, checkboxes
+    const lines = bulkText.split('\n')
+      .map(l => l.replace(/^[-•*✓✗☐☑️🔲✅\d]+[.)\s]*/,'').trim())
+      .filter(l => l.length > 0 && l.length < 100);
+    if (!lines.length) { alert('Keine Items erkannt.'); return; }
+    // Check for duplicates with existing items
+    const existing = new Set(packItems.filter(i=>i.person===activePerson).map(i=>i.label.toLowerCase()));
+    const toAdd = lines.filter(l => !existing.has(l.toLowerCase()));
+    if (!toAdd.length) { alert('Alle Items bereits in der Liste.'); return; }
+    const items = toAdd.map(label => ({
+      trip_id: trip.id, person: activePerson, label,
+      category: qaCategory, important: false, checked: false
+    }));
+    setPack(prev => [...prev, ...items.map((item,i) => ({...item, id: 'tmp_'+Date.now()+i}))]);
+    const { data, error } = await sb.from('pack_items').insert(items).select();
+    if (error) { alert('Fehler: '+error.message); loadData(trip.id); return; }
+    // Replace temp ids with real ones
+    setPack(prev => {
+      const realItems = data || [];
+      const withoutTmp = prev.filter(i => !String(i.id).startsWith('tmp_'));
+      return [...withoutTmp, ...realItems];
+    });
+    setBulkText(''); setShowBulkImport(false);
+    alert(`${toAdd.length} Items hinzugefügt${lines.length-toAdd.length > 0 ? ', '+(lines.length-toAdd.length)+' Duplikate übersprungen' : ''}.`);
+  };
+
+  const saveEditItem = async () => {
+    if (!editItemForm.label?.trim()) return;
+    const updates = {
+      label: editItemForm.label.trim(),
+      important: editItemForm.important,
+      category: editItemForm.category,
+      color: editItemForm.color||null,
+    };
+    setPack(prev => prev.map(i => i.id===editItem.id ? {...i,...updates} : i));
+    await sb.from('pack_items').update(updates).eq('id', editItem.id);
+    setEditItem(null); setEIF({});
+  };
+
+  const togglePack = async item => { const now = new Date().toISOString(); setPack(prev=>prev.map(i=>i.id===item.id?{...i,checked:!item.checked,checked_at:!item.checked?now:null}:i)); await sb.from('pack_items').update({checked:!item.checked,checked_at:!item.checked?now:null}).eq('id',item.id); logActivity(trip.id, activePerson, item.checked?'pack_uncheck':'pack_check', item.label); };
+  const changeQty = async (item, delta) => {
+    const newQty = Math.max(1, (item.qty||1) + delta);
+    setPack(prev=>prev.map(i=>i.id===item.id?{...i,qty:newQty}:i));
+    await sb.from('pack_items').update({qty:newQty}).eq('id',item.id);
+  };
+
+  const deletePack = async id => { const item = packItems.find(i=>i.id===id); setPack(prev=>prev.filter(i=>i.id!==id)); await sb.from('pack_items').delete().eq('id',id); if(item) logActivity(trip.id, activePerson, 'pack_delete', item.label); };
+
+  const addTodo = async () => {
+    if (!ntText.trim()) return;
+    const { error } = await sb.from('todos').insert({trip_id:trip.id,text:ntText.trim(),priority:ntPrio,due_date:ntDue||null,assignee:ntWho||null,done:false});
+    if (error) { alert('Fehler: '+error.message); return; }
+    logActivity(trip.id, activePerson, 'todo_add', ntText.trim());
+    setNtText(''); setNtDue(''); setNtWho(''); setShowAddTodo(false);
+  };
+  const toggleTodo = async item => { setTodos(prev=>prev.map(t=>t.id===item.id?{...t,done:!item.done}:t)); await sb.from('todos').update({done:!item.done}).eq('id',item.id); };
+  const deleteTodo = async id => { const td = todos.find(t=>t.id===id); setTodos(prev=>prev.filter(t=>t.id!==id)); await sb.from('todos').delete().eq('id',id); if(td) logActivity(trip.id, activePerson, 'todo_delete', td.text); };
+
+  const saveNotes = async () => {
+    await sb.from('trips').update({notes:notesDraft}).eq('id',trip.id);
+    setNotes(notesDraft); setShowNotes(false);
+  };
+
+  // Load categories from trip
+  useEffect(()=>{
+    if (!trip) return;
+    const cats = trip.custom_categories||[];
+    setCategories([...DEFAULT_CATS, ...cats.filter(c=>!DEFAULT_CATS.includes(c))]);
+  },[trip]);
+
+  const addCategory = async () => {
+    if (!newCatName.trim()) return;
+    const trimmed = newCatName.trim();
+    if (categories.includes(trimmed)) { alert('Kategorie existiert bereits.'); return; }
+    const newCats = [...(trip.custom_categories||[]), trimmed];
+    const { data, error } = await sb.from('trips').update({custom_categories:newCats}).eq('id',trip.id).select().single();
+    if (error) { alert('Fehler: '+error.message); return; }
+    setTrip(data);
+    setCategories([...DEFAULT_CATS, ...newCats.filter(x=>!DEFAULT_CATS.includes(x))]);
+    setQaCategory(trimmed);
+    setNewCatName(''); setShowAddCat(false);
+  };
+
+  const addPersonToTrip = async () => {
+    if (!newPersonName.trim()) return;
+    const newPersons = [...trip.persons, newPersonName.trim()];
+    const { data, error } = await sb.from('trips').update({persons:newPersons}).eq('id',trip.id).select().single();
+    if (error) { alert('Fehler: '+error.message); return; }
+    setTrip(data); setNPN(''); setShowAddPerson(false);
+  };
+
+  if (!profile) return <ProfileSetup onDone={p=>{saveProfile(p);setProfile(p);}} />;
+  if (!trip) return <SetupScreen onCreate={handleCreate} onJoin={handleJoin} profile={profile} />;
+  if (claimPending) return <PersonClaim trip={trip} profile={profile} onClaim={handleClaim} />;
+
+  const daysUntil = trip.date_from ? Math.ceil((new Date(trip.date_from)-new Date())/86400000) : null;
+  const myItems   = activePerson ? packItems.filter(i=>i.person===activePerson) : [];
+  const doneItems = myItems.filter(i=>i.checked).sort((a,b)=>(b.checked_at||b.created_at||'').localeCompare(a.checked_at||a.created_at||''));
+  const progress  = myItems.length ? doneItems.length/myItems.length : 0;
+  // Group by category
+  const allCats = [...DEFAULT_CATS, ...((trip.custom_categories||[]).filter(x=>!DEFAULT_CATS.includes(x)))];
+  const searchedItems = packSearch.trim() ? myItems.filter(i=>i.label.toLowerCase().includes(packSearch.toLowerCase())) : null;
+  const nonSonstigesCats = allCats.filter(x=>x!=='Sonstiges');
+  const catGroups = allCats.reduce((acc,cat)=>{
+    const items = myItems.filter(i=>!i.checked && (
+      i.category===cat || (cat==='Sonstiges' && !nonSonstigesCats.includes(i.category))
+    ));
+    if (items.length) acc[cat] = items;
+    return acc;
+  },{});
+  // Important items across all categories
+  const impOpen = myItems.filter(i=>i.important&&!i.checked);
+  const openTodos = todos.filter(t=>!t.done);
+  const doneTodos = todos.filter(t=>t.done);
+  const tripStops = trip.stops||[];
+  const filteredOpenTodos = (()=>{
+    let t = openTodos.filter(x=>!todoFilter||x.assignee===todoFilter);
+    if (todoSort==='prio') t = [...t].sort((a,b)=>['hoch','mittel','niedrig'].indexOf(a.priority)-['hoch','mittel','niedrig'].indexOf(b.priority));
+    else if (todoSort==='due') t = [...t].sort((a,b)=>(a.due_date||'9999').localeCompare(b.due_date||'9999'));
+    else if (todoSort==='person') t = [...t].sort((a,b)=>(a.assignee||'').localeCompare(b.assignee||''));
+    return t;
+  })();
+
+  return (
+    <div className="app">
+      <div className="header">
+        <div>
+          <div className="logo">🧳 Packito</div>
+          <div className="trip-name">{trip.name}{trip.destination?` · ${trip.destination}`:''}</div>
+        </div>
+        <div className="header-actions">
+          <button className="icon-btn" title="Startseite" onClick={()=>setTrip(null)}>🏠</button>
+          <button className="icon-btn" title="Notizen" onClick={()=>{setNotesDraft(notes);setShowNotes(true);}}>📝</button>
+          <button className="icon-btn" title="Teilen" onClick={()=>setShowSettings(true)}>🔑</button>
+          <button className="icon-btn" title="Mein Profil" onClick={()=>setSPM(true)}>👤</button>
+        </div>
+      </div>
+
+      <div className="tabs">
+        <button className={`tab ${tab==='overview'?'active':''}`} onClick={()=>setTab('overview')}>📋 Info</button>
+        <button className={`tab ${tab==='pack'?'active':''}`} onClick={()=>{setTab('pack');if(claimedPerson)setAP(claimedPerson);}}>🧳 Packen</button>
+        <button className={`tab ${tab==='todo'?'active':''}`} onClick={()=>setTab('todo')}>✅ To-dos</button>
+        <button className={`tab ${tab==='master'?'active':''}`} onClick={()=>{setTab('master');if(claimedPerson)setAP(claimedPerson);}}>⭐ Vorlage</button>
+        <button className={`tab ${tab==='docs'?'active':''}`} onClick={()=>setTab('docs')}>📂 Docs</button>
+        <button className={`tab ${tab==='cal'?'active':''}`} onClick={()=>setTab('cal')}>📅 Plan</button>
+        <button className={`tab ${tab==='chat'?'active':''}`} onClick={()=>setTab('chat')}>💬 Chat</button>
+      </div>
+
+      {/* ── OVERVIEW ── */}
+      {tab==='overview'&&(
+        <div className="scroll-area">
+          {daysUntil!==null&&(
+            <div className="countdown">
+              <div className="countdown-days">{daysUntil>0?daysUntil:'🎉'}</div>
+              <div className="countdown-sub">{daysUntil>1?'Tage bis zur Abreise':daysUntil===1?'Morgen geht\'s los!':daysUntil===0?'Heute geht\'s los!':'Gute Reise!'}</div>
+              <div className="countdown-date">
+                {new Date(trip.date_from).toLocaleDateString('de-DE',{day:'2-digit',month:'long',year:'numeric'})}
+                {trip.date_to&&` – ${new Date(trip.date_to).toLocaleDateString('de-DE',{day:'2-digit',month:'long',year:'numeric'})}`}
+              </div>
+            </div>
+          )}
+          {(trip.destination||trip.origin)&&<WeatherWidget destination={trip.destination||trip.origin} />}
+          {(trip.origin||trip.destination)&&(
+            <div className="card" style={{padding:10,marginBottom:12}}>
+              <MapEmbed origin={trip.origin} destination={trip.destination} stops={tripStops} />
+            </div>
+          )}
+          <div className="card">
+            <div className="card-title">Reisedetails</div>
+            {/* Route as stops list */}
+            {(trip.origin||tripStops.length>0||trip.destination)&&(
+              <div style={{marginBottom:12}}>
+                {[trip.origin,...tripStops,trip.destination].filter(Boolean).map((loc,i,arr)=>(
+                  <div key={i}>
+                    <div className="stop-row">
+                      <div className="stop-col">
+                        <div className="stop-dot" style={{background:i===0?'var(--accent)':i===arr.length-1?'var(--imp)':'var(--accent-l)',border:`2px solid ${i===0?'var(--accent)':i===arr.length-1?'var(--imp)':'var(--accent)'}`}}/>
+                      </div>
+                      <div>
+                        <div style={{fontSize:13,fontWeight:700}}>{loc}</div>
+                        <div style={{fontSize:11,color:'var(--muted)',fontWeight:600}}>{i===0?'Start':i===arr.length-1?'Ziel':`Stopp ${i}`}</div>
+                      </div>
+                    </div>
+                    {i<arr.length-1&&<div style={{width:2,height:14,background:'var(--border)',marginLeft:5}}/>}
+                  </div>
+                ))}
+              </div>
+            )}
+            <div className="detail-grid">
+              <div className="detail-item"><div className="detail-key">Personen</div><div className="detail-val">{trip.persons.join(', ')}</div></div>
+              <div className="detail-item"><div className="detail-key">Raumcode</div><div className="detail-val" style={{fontFamily:'monospace',letterSpacing:2,color:'var(--accent)'}}>{trip.room_code}</div></div>
+            </div>
+            <div style={{display:'flex',gap:8,marginTop:12,flexWrap:'wrap'}}>
+              <button className="btn sm secondary" onClick={()=>{
+                const text = `Packito – ${trip.name}\nRaumcode: ${trip.room_code}\nBeitreten: packito.pages.dev`;
+                if (navigator.share) navigator.share({title:'Packito – '+trip.name, text});
+                else navigator.clipboard.writeText(text).then(()=>alert('Link kopiert!'));
+              }}>📤 Reise teilen</button>
+              <button className="btn sm secondary" onClick={()=>setShowEditTrip(true)}>✏️ Reise bearbeiten</button>
+            </div>
+          </div>
+          <div className="card">
+            <div className="card-title">Packstatus</div>
+            {trip.persons.map(person=>{
+              const pi=packItems.filter(i=>i.person===person);
+              const pc=pi.filter(i=>i.checked).length;
+              const pct = pi.length ? pc/pi.length : 0;
+              const ampelColor = pi.length===0?'var(--muted)':pct===1?'var(--green)':pct>0.5?'var(--imp)':'var(--red)';
+              return(
+                <div key={person} style={{marginBottom:10}}>
+                  <div style={{display:'flex',justifyContent:'space-between',fontSize:13,fontWeight:700,marginBottom:3,alignItems:'center'}}>
+                    <div style={{display:'flex',alignItems:'center',gap:6}}>
+                      <div className="ampel" style={{background:ampelColor}}/>
+                      <span>{person}</span>
+                    </div>
+                    <span style={{color:'var(--muted)'}}>{pc}/{pi.length}</span>
+                  </div>
+                  <div className="progress-bar"><div className="progress-fill" style={{width:`${pct*100}%`}}/></div>
+                </div>
+              );
+            })}
+          </div>
+          {notes&&(
+            <div className="card" style={{cursor:'pointer'}} onClick={()=>{setNotesDraft(notes);setShowNotes(true);}}>
+              <div className="card-header">
+                <span className="card-title" style={{marginBottom:0}}>Notizen</span>
+                <span style={{fontSize:12,color:'var(--muted)'}}>bearbeiten</span>
+              </div>
+              <p style={{fontSize:13,color:'var(--muted)',fontWeight:600,whiteSpace:'pre-wrap'}}>{notes}</p>
+            </div>
+          )}
+          {openTodos.length>0&&(
+            <div className="card">
+              <div className="card-header">
+                <span className="card-title" style={{marginBottom:0}}>Offene To-dos</span>
+                <span style={{background:'var(--accent-ll)',color:'var(--accent)',borderRadius:20,padding:'2px 10px',fontSize:12,fontWeight:800}}>{openTodos.length}</span>
+              </div>
+              {openTodos.slice(0,5).map(todo=>(
+                <div key={todo.id} className="item-row">
+                  <span className={`prio ${PRIO_CLASS[todo.priority]}`}/>
+                  <span className="item-label">{todo.text}</span>
+                  {todo.assignee&&<span style={{fontSize:11,color:'var(--muted)',fontWeight:700}}>{todo.assignee}</span>}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ── PACK ── */}
+      {tab==='pack'&&(
+        <div className="scroll-area">
+          {/* Suchleiste */}
+          <div style={{display:'flex',alignItems:'center',gap:8,background:'var(--surface2)',borderRadius:10,padding:'7px 12px',marginBottom:10,border:'1px solid var(--border)'}}>
+            <span style={{fontSize:14,color:'var(--muted)'}}>🔍</span>
+            <input style={{flex:1,background:'none',border:'none',fontFamily:'Nunito,sans-serif',fontSize:13,color:'var(--text)',outline:'none'}}
+              value={packSearch} onChange={e=>setPackSearch(e.target.value)}
+              placeholder="Suchen…" />
+            {packSearch&&<button onClick={()=>setPackSearch('')} style={{background:'none',border:'none',color:'var(--muted)',cursor:'pointer',fontSize:14,padding:0}}>✕</button>}
+          </div>
+          <div className="person-row">
+            {trip.persons.map(p=>(
+              <button key={p} className={`pill ${activePerson===p?'active':''}`} onClick={async()=>{
+                // Check if PIN protected
+                const { data:pp } = await sb.from('trip_person_profiles').select('pin').eq('person_name',p).eq('trip_id',trip.id).single();
+                if (pp?.pin && !pinUnlocked[p]) { setPinPerson(p); return; }
+                setAP(p);
+              }}>{p}{pinUnlocked[p]===false?'':''}</button>
+            ))}
+          </div>
+          {activePerson && pinPerson===activePerson && (
+            <PinEntry person={activePerson} onSuccess={()=>{ setPinUnlocked(prev=>({...prev,[activePerson]:true})); setPinPerson(null); }} onCancel={()=>setPinPerson(null)} />
+          )}
+          {pinPerson && pinPerson!==activePerson && (
+            <PinEntry person={pinPerson} onSuccess={()=>{ setPinUnlocked(prev=>({...prev,[pinPerson]:true})); setAP(pinPerson); setPinPerson(null); }} onCancel={()=>setPinPerson(null)} />
+          )}
+          {myItems.length>0&&(
+            <div style={{marginBottom:10}}>
+              <div className="progress-bar"><div className="progress-fill" style={{width:`${progress*100}%`}}/></div>
+              <div className="progress-label">{doneItems.length} von {myItems.length} gepackt</div>
+            </div>
+          )}
+          {!pinPerson&&<div style={{marginBottom:12}}>
+            <div className="quick-add" style={{marginBottom:6}}>
+              <input ref={qaRef} className="quick-add-input" value={qaLabel}
+                onChange={e=>setQaLabel(e.target.value)} placeholder="Item hinzufügen…"
+                onKeyDown={e=>e.key==='Enter'&&addPackItem()} />
+              <button className={`quick-imp ${qaImp?'on':''}`} onClick={()=>setQaImp(!qaImp)}>⭐</button>
+              <button className="quick-add-btn" onClick={addPackItem}>+</button>
+            </div>
+            <select className="select" style={{fontSize:12,padding:'6px 10px'}} value={qaCategory} onChange={e=>setQaCategory(e.target.value)}>
+              {categories.map(cat=><option key={cat}>{cat}</option>)}
+            </select>
+          </div>}
+          {/* Search results */}
+          {searchedItems&&!pinPerson&&(
+            <div>
+              {searchedItems.length===0&&<div className="empty"><div className="empty-icon">🔍</div>Kein Treffer für „{packSearch}".</div>}
+              {searchedItems.map(item=>(
+                <div key={item.id} className={`item-row ${item.checked?'done-row':''} ${item.important&&!item.checked?'important':''}`}
+                  style={item.color?{borderLeft:`4px solid ${item.color}`,background:item.color+'44'}:{}}>
+                  <button className={`item-check ${item.checked?'checked':''}`} onClick={()=>togglePack(item)}>{item.checked&&'✓'}</button>
+                  <div style={{flex:1,minWidth:0}}>
+                    <span className={`item-label ${item.checked?'checked':''}`} style={{cursor:'pointer'}} onClick={()=>{setEditItem(item);setEIF({label:item.label,important:item.important,category:item.category||'Sonstiges',color:item.color||''}); }}>{item.label}</span>
+                    <div style={{fontSize:11,color:'var(--muted)',fontWeight:600}}>{item.category||'Sonstiges'}{item.important?' · ⭐':''}</div>
+                  </div>
+                  {(item.qty||1)>1&&<span style={{fontSize:12,color:'var(--muted)',fontWeight:700}}>×{item.qty}</span>}
+                  <button className="delete-btn" onClick={()=>deletePack(item.id)}>✕</button>
+                </div>
+              ))}
+            </div>
+          )}
+          {!searchedItems&&!pinPerson&&!myItems.length&&<div className="empty"><div className="empty-icon">🧳</div>Noch nichts für {activePerson}.<br/><span style={{fontSize:12}}>Vorlage-Tab nutzen um bekannte Items zu laden.</span></div>}
+
+          {/* Important across all cats */}
+          {!searchedItems&&!pinPerson&&impOpen.length>0&&(
+            <><div className="section-label" style={{color:'var(--imp)'}}>⭐ Wichtig</div>
+            {impOpen.map(item=>(
+              <div key={item.id} className="item-row important" style={item.color?{borderLeft:`4px solid ${item.color}`,background:item.color+'44'}:{}}>
+                <button className="item-check" onClick={()=>togglePack(item)}/>
+                <span className="item-label" style={{cursor:'pointer'}} onClick={()=>{setEditItem(item);setEIF({label:item.label,important:item.important,category:item.category||'Sonstiges',color:item.color||''});}}>{item.label}</span>
+                <div className="qty-row">
+                  <button className="qty-btn" onClick={e=>{e.stopPropagation();changeQty(item,-1);}}>−</button>
+                  <span className="qty-num">{item.qty||1}</span>
+                  <button className="qty-btn" onClick={e=>{e.stopPropagation();changeQty(item,1);}}>+</button>
+                </div>
+                <span style={{fontSize:11,color:'var(--muted)',fontWeight:600}}>{item.category||'Sonstiges'}</span>
+                <button className="delete-btn" onClick={()=>deletePack(item.id)}>✕</button>
+              </div>
+            ))}</>
+          )}
+
+          {/* By category */}
+          {!searchedItems&&!pinPerson&&Object.entries(catGroups).map(([cat,items])=>{
+            const total = myItems.filter(i=>i.category===cat||(cat==='Sonstiges'&&!nonSonstigesCats.includes(i.category)));
+            const done  = total.filter(i=>i.checked).length;
+            const pct   = total.length ? done/total.length*100 : 0;
+            return (
+              <div key={cat}>
+                <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',margin:'14px 0 6px'}}>
+                  <span className="section-label" style={{margin:0}}>{cat}</span>
+                  <span style={{fontSize:11,color:'var(--muted)',fontWeight:700}}>{done}/{total.length}</span>
+                </div>
+                <div className="progress-bar" style={{marginBottom:8}}><div className="progress-fill" style={{width:`${pct}%`}}/></div>
+                {items.map(item=>(
+                  <div key={item.id} className={`item-row ${item.important?'important':''}`} style={item.color?{borderLeft:`4px solid ${item.color}`,background:item.color+'44'}:{}}>
+                    <button className="item-check" onClick={()=>togglePack(item)}/>
+                    <span className="item-label" style={{cursor:'pointer'}} onClick={()=>{setEditItem(item);setEIF({label:item.label,important:item.important,category:item.category||'Sonstiges',color:item.color||''});}}>{item.label}</span>
+                    <div className="qty-row">
+                      <button className="qty-btn" onClick={e=>{e.stopPropagation();changeQty(item,-1);}}>−</button>
+                      <span className="qty-num">{item.qty||1}</span>
+                      <button className="qty-btn" onClick={e=>{e.stopPropagation();changeQty(item,1);}}>+</button>
+                    </div>
+                    <button className="delete-btn" onClick={()=>deletePack(item.id)}>✕</button>
+                  </div>
+                ))}
+              </div>
+            );
+          })}
+
+          {/* Done items */}
+          {!searchedItems&&!pinPerson&&doneItems.length>0&&(
+            <><div className="section-label" style={{color:'var(--muted)',marginTop:14}}>✓ Gepackt ({doneItems.length})</div>
+            {doneItems.map(item=>(
+              <div key={item.id} className="item-row done-row">
+                <button className="item-check checked" onClick={()=>togglePack(item)}>✓</button>
+                <span className="item-label checked" style={{cursor:'pointer'}} onClick={()=>{setEditItem(item);setEIF({label:item.label,important:item.important,category:item.category||'Sonstiges',color:item.color||''});}}>{item.label}</span>
+                {(item.qty||1)>1&&<span style={{fontSize:11,color:'var(--muted)',fontWeight:700}}>×{item.qty}</span>}
+                <span style={{fontSize:11,color:'var(--muted)',fontWeight:600}}>{item.category||'Sonstiges'}</span>
+                <button className="delete-btn" onClick={()=>deletePack(item.id)}>✕</button>
+              </div>
+            ))}</>
+          )}
+
+          {!pinPerson&&<div style={{display:'flex',gap:8,marginTop:10,flexWrap:'wrap'}}>
+            <button className="btn secondary sm" onClick={()=>setShowSetPin(activePerson)}>🔒 PIN verwalten</button>
+            <button className="btn secondary sm" onClick={()=>setShowAddCat(true)}>＋ Kategorie</button>
+            <button className="btn secondary sm" onClick={()=>setShowTemplates(true)}>📋 Vorlage laden</button>
+            <button className="btn secondary sm" onClick={()=>setShowBulkImport(true)}>📋 Massenimport</button>
+          </div>}
+        </div>
+      )}
+
+      {/* ── TODOS ── */}
+      {tab==='todo'&&(
+        <div className="scroll-area">
+          {/* Filter + Sort bar */}
+          <div style={{display:'flex',gap:8,marginBottom:12,flexWrap:'wrap'}}>
+            <select className="select" style={{flex:1,fontSize:12,padding:'6px 10px'}} value={todoFilter} onChange={e=>setTodoFilter(e.target.value)}>
+              <option value="">Alle Personen</option>
+              {trip.persons.map(p=><option key={p}>{p}</option>)}
+            </select>
+            <select className="select" style={{flex:1,fontSize:12,padding:'6px 10px'}} value={todoSort} onChange={e=>setTodoSort(e.target.value)}>
+              <option value="created">Nach Erstellung</option>
+              <option value="prio">Nach Priorität</option>
+              <option value="due">Nach Fälligkeit</option>
+              <option value="person">Nach Person</option>
+            </select>
+          </div>
+          {!filteredOpenTodos.length&&!doneTodos.length&&<div className="empty"><div className="empty-icon">✅</div>Noch keine To-dos.</div>}
+          {filteredOpenTodos.length>0&&(
+            <div className="card">
+              <div className="card-header">
+                <span className="card-title" style={{marginBottom:0}}>Offen</span>
+                <span style={{background:'var(--accent-ll)',color:'var(--accent)',borderRadius:20,padding:'2px 10px',fontSize:12,fontWeight:800}}>{filteredOpenTodos.length}</span>
+              </div>
+              {filteredOpenTodos.map(todo=>(
+                <div key={todo.id}>
+                  <div className="item-row">
+                    <button className="item-check" onClick={()=>toggleTodo(todo)}/>
+                    <span className={`prio ${PRIO_CLASS[todo.priority]}`}/>
+                    <span className="item-label" style={{cursor:'pointer'}} onClick={()=>setEditTodo(todo)}>{todo.text}</span>
+                    <div style={{display:'flex',flexDirection:'column',alignItems:'flex-end',gap:1}}>
+                      {todo.assignee&&<span style={{fontSize:11,color:'var(--muted)',fontWeight:700}}>{todo.assignee}</span>}
+                      {todo.due_date&&<span style={{fontSize:11,color:'var(--muted)'}}>{new Date(todo.due_date).toLocaleDateString('de-DE',{day:'2-digit',month:'short'})}</span>}
+                    </div>
+                    <button style={{background:'none',border:'none',cursor:'pointer',fontSize:13,color:'var(--muted)'}} onClick={()=>setTodoComments(prev=>({...prev,[todo.id]:!prev[todo.id]}))}>💬</button>
+                    <button className="delete-btn" onClick={()=>deleteTodo(todo.id)}>✕</button>
+                  </div>
+                  {todoComments[todo.id]&&<TodoComments todoId={todo.id} person={activePerson} />}
+                </div>
+              ))}
+            </div>
+          )}
+          {doneTodos.length>0&&(
+            <div className="card">
+              <div className="card-header"><span className="card-title" style={{marginBottom:0,color:'var(--muted)'}}>Erledigt</span></div>
+              {doneTodos.map(todo=>(
+                <div key={todo.id} className="item-row done-row">
+                  <button className="item-check checked" onClick={()=>toggleTodo(todo)}>✓</button>
+                  <span className={`prio ${PRIO_CLASS[todo.priority]}`}/>
+                  <span className="item-label checked">{todo.text}</span>
+                  <button className="delete-btn" onClick={()=>deleteTodo(todo.id)}>✕</button>
+                </div>
+              ))}
+            </div>
+          )}
+          <button className="btn full" onClick={()=>setShowAddTodo(true)}>+ To-do hinzufügen</button>
+        </div>
+      )}
+
+      {/* ── VORLAGE ── */}
+      {tab==='master'&&(
+        <div className="scroll-area">
+          <div className="person-row">
+            {trip.persons.map(p=>(
+              <button key={p} className={`pill ${activePerson===p?'active':''}`} onClick={()=>setAP(p)}>{p}</button>
+            ))}
+          </div>
+          <MasterlistInline person={activePerson} tripId={trip.id} profileId={profile.id} />
+        </div>
+      )}
+
+      {/* ── DOCS ── */}
+      {tab==='docs'&&<div className="scroll-area"><DocsTab tripId={trip.id} persons={trip.persons} /></div>}
+
+      {/* ── CALENDAR ── */}
+      {tab==='cal'&&<div className="scroll-area"><CalendarTab trip={trip} /></div>}
+
+      {/* ── CHAT ── */}
+      {tab==='chat'&&<div style={{display:'flex',flexDirection:'column',flex:1,overflow:'hidden'}}><ChatTab tripId={trip.id} activePerson={activePerson} /></div>}
+
+      {/* MODAL: Add Todo */}
+      {showAddTodo&&(
+        <div className="modal-overlay" onClick={e=>e.target===e.currentTarget&&setShowAddTodo(false)}>
+          <div className="modal">
+            <div className="modal-title">To-do hinzufügen</div>
+            <div className="form-row"><label className="form-label">Aufgabe</label>
+              <input className="input" value={ntText} onChange={e=>setNtText(e.target.value)} placeholder="z.B. Reisepass prüfen" autoFocus onKeyDown={e=>e.key==='Enter'&&addTodo()} /></div>
+            <div className="form-row" style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8}}>
+              <div><label className="form-label">Priorität</label>
+                <select className="select" value={ntPrio} onChange={e=>setNtPrio(e.target.value)}>{TODO_PRIOS.map(p=><option key={p}>{p}</option>)}</select></div>
+              <div><label className="form-label">Fällig am</label>
+                <input className="input" type="date" value={ntDue} onChange={e=>setNtDue(e.target.value)} /></div>
+            </div>
+            <div className="form-row"><label className="form-label">Zuständig</label>
+              <select className="select" value={ntWho} onChange={e=>setNtWho(e.target.value)}>
+                <option value="">Alle</option>{trip.persons.map(p=><option key={p}>{p}</option>)}
+              </select></div>
+            <div className="modal-actions">
+              <button className="btn secondary" onClick={()=>setShowAddTodo(false)}>Abbrechen</button>
+              <button className="btn" onClick={addTodo}>Hinzufügen</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: Notes */}
+      {showNotes&&(
+        <div className="modal-overlay" onClick={e=>e.target===e.currentTarget&&setShowNotes(false)}>
+          <div className="modal">
+            <div className="modal-title">📝 Notizen</div>
+            <textarea className="notes-area" value={notesDraft} onChange={e=>setNotesDraft(e.target.value)} placeholder="Flugdaten, Hotel, Treffpunkt…" autoFocus />
+            <div className="modal-actions">
+              <button className="btn secondary" onClick={()=>setShowNotes(false)}>Abbrechen</button>
+              <button className="btn" onClick={saveNotes}>Speichern</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: Settings */}
+      {showSettings&&(
+        <div className="modal-overlay" onClick={e=>e.target===e.currentTarget&&setShowSettings(false)}>
+          <div className="modal">
+            <div className="modal-title">Reise teilen 🔑</div>
+            <p style={{color:'var(--muted)',fontSize:14,fontWeight:600,marginBottom:16}}>Code teilen zum Beitreten:</p>
+            <div style={{background:'var(--surface2)',borderRadius:12,padding:16,textAlign:'center',marginBottom:12}}>
+              <span style={{fontFamily:'monospace',fontSize:28,letterSpacing:5,color:'var(--accent)',fontWeight:800}}>{trip.room_code}</span>
+            </div>
+            <button className="btn secondary" style={{width:'100%',marginBottom:8}}
+              onClick={()=>navigator.clipboard.writeText(trip.room_code).then(()=>alert('Code kopiert!'))}>📋 Code kopieren</button>
+            <button className="btn secondary" style={{width:'100%',marginBottom:8}} onClick={()=>{ setShowSettings(false); setShowAddPerson(true); }}>
+              👤 Person nachträglich hinzufügen
+            </button>
+            <button className="btn secondary" style={{width:'100%',marginBottom:12}} onClick={()=>{ setShowSettings(false); setShowEditTrip(true); }}>
+              ✏️ Reisedaten bearbeiten
+            </button>
+            <div className="modal-actions">
+              <button className="btn secondary" onClick={()=>setShowSettings(false)}>Schließen</button>
+              <button className="btn danger" onClick={()=>{setTrip(null);setShowSettings(false);}}>Verlassen</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: Add Person */}
+      {showAddPerson&&(
+        <div className="modal-overlay" onClick={e=>e.target===e.currentTarget&&setShowAddPerson(false)}>
+          <div className="modal">
+            <div className="modal-title">Person hinzufügen</div>
+            <div className="form-row"><label className="form-label">Name</label>
+              <input className="input" value={newPersonName} onChange={e=>setNPN(e.target.value)}
+                placeholder="z.B. Mareike" autoFocus onKeyDown={e=>e.key==='Enter'&&addPersonToTrip()} /></div>
+            <div className="modal-actions">
+              <button className="btn secondary" onClick={()=>setShowAddPerson(false)}>Abbrechen</button>
+              <button className="btn" onClick={addPersonToTrip}>Hinzufügen</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: Profil */}
+      {showProfileModal&&(
+        <div className="modal-overlay" onClick={e=>e.target===e.currentTarget&&setSPM(false)}>
+          <div className="modal">
+            <div className="modal-title">👤 Mein Profil</div>
+            <div style={{background:'var(--surface2)',borderRadius:12,padding:16,textAlign:'center',marginBottom:12}}>
+              <div style={{fontSize:11,fontWeight:700,color:'var(--muted)',textTransform:'uppercase',letterSpacing:'0.07em',marginBottom:6}}>Profil-Code</div>
+              <span style={{fontFamily:'monospace',fontSize:26,letterSpacing:4,color:'var(--accent)',fontWeight:800}}>{profile.code}</span>
+              <div style={{fontSize:13,color:'var(--muted)',fontWeight:600,marginTop:4}}>{profile.name}</div>
+            </div>
+            <button className="btn secondary" style={{width:'100%',marginBottom:8}}
+              onClick={()=>navigator.clipboard.writeText(profile.code).then(()=>alert('Code kopiert!'))}>
+              📋 Code kopieren
+            </button>
+            <p style={{fontSize:12,color:'var(--muted)',fontWeight:600,textAlign:'center',marginBottom:8}}>
+              Auf neuem Gerät diesen Code eingeben um deine Vorlage wiederherzustellen.
+            </p>
+            <button className="btn secondary" style={{width:'100%',marginBottom:8}} onClick={async()=>{
+              const { data } = await sb.from('activity_log').select('*').eq('trip_id',trip.id).order('created_at',{ascending:false}).limit(50);
+              setLogEntries(data||[]); setShowLog(true); setSPM(false);
+            }}>📋 Aktivitätslog</button>
+            <div className="modal-actions">
+              <button className="btn secondary" onClick={()=>setSPM(false)}>Schließen</button>
+              <button className="btn danger" onClick={()=>{
+                if (confirm('Profil wirklich abmelden?')) {
+                  localStorage.removeItem(LS_PROFILE); setProfile(null); setSPM(false);
+                }
+              }}>Abmelden</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: Edit Todo */}
+      {editTodo&&(
+        <div className="modal-overlay" onClick={e=>e.target===e.currentTarget&&setEditTodo(null)}>
+          <div className="modal">
+            <div className="modal-title">To-do bearbeiten</div>
+            <div className="form-row"><label className="form-label">Aufgabe</label>
+              <input className="input" defaultValue={editTodo.text}
+                onChange={e=>setETF(f=>({...f,text:e.target.value}))} /></div>
+            <div className="form-row" style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8}}>
+              <div><label className="form-label">Priorität</label>
+                <select className="select" defaultValue={editTodo.priority} onChange={e=>setETF(f=>({...f,priority:e.target.value}))}>
+                  {TODO_PRIOS.map(p=><option key={p}>{p}</option>)}
+                </select></div>
+              <div><label className="form-label">Fällig am</label>
+                <input className="input" type="date" defaultValue={editTodo.due_date||''} onChange={e=>setETF(f=>({...f,due_date:e.target.value}))} /></div>
+            </div>
+            <div className="form-row"><label className="form-label">Zuständig</label>
+              <select className="select" defaultValue={editTodo.assignee||''} onChange={e=>setETF(f=>({...f,assignee:e.target.value}))}>
+                <option value="">Alle</option>{trip.persons.map(p=><option key={p}>{p}</option>)}
+              </select></div>
+            <div className="modal-actions">
+              <button className="btn secondary" onClick={()=>setEditTodo(null)}>Abbrechen</button>
+              <button className="btn" onClick={async()=>{
+                const updates = {text:editTodoForm.text||editTodo.text,priority:editTodoForm.priority||editTodo.priority,due_date:editTodoForm.due_date!==undefined?editTodoForm.due_date||null:editTodo.due_date,assignee:editTodoForm.assignee!==undefined?editTodoForm.assignee||null:editTodo.assignee};
+                await sb.from('todos').update(updates).eq('id',editTodo.id);
+                setEditTodo(null); setETF({});
+              }}>Speichern</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: Activity Log */}
+      {showLog&&(
+        <div className="modal-overlay" onClick={e=>e.target===e.currentTarget&&setShowLog(false)}>
+          <div className="modal">
+            <div className="modal-title">📋 Aktivitätslog</div>
+            {logEntries.length===0&&<div className="empty"><div className="empty-icon">📋</div>Noch keine Einträge.</div>}
+            {logEntries.map((e,i)=>{
+              const actionLabel = {
+                pack_add:'➕ hinzugefügt', pack_delete:'✕ gelöscht',
+                pack_check:'✓ gepackt', pack_uncheck:'↩ entpackt',
+                todo_add:'✅ To-do erstellt', todo_delete:'✕ To-do gelöscht',
+              }[e.action] || e.action;
+              const t = new Date(e.created_at);
+              const fmtDate = t.toLocaleDateString('de-DE',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
+              return (
+                <div key={i} style={{display:'flex',gap:10,padding:'8px 0',borderBottom:'1px solid var(--border)'}}>
+                  <div style={{flex:1}}>
+                    <span style={{fontSize:13,fontWeight:700}}>{e.detail}</span>
+                    <span style={{fontSize:12,color:'var(--muted)',marginLeft:6}}>{actionLabel}</span>
+                  </div>
+                  <div style={{fontSize:11,color:'var(--muted)',fontWeight:600,textAlign:'right',flexShrink:0}}>
+                    <div>{e.person}</div>
+                    <div>{fmtDate}</div>
+                  </div>
+                </div>
+              );
+            })}
+            <div className="modal-actions">
+              <button className="btn secondary" onClick={()=>setShowLog(false)}>Schließen</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: Edit Item */}
+      {editItem&&(
+        <div className="modal-overlay" onClick={e=>e.target===e.currentTarget&&setEditItem(null)}>
+          <div className="modal">
+            <div className="modal-title">Item bearbeiten</div>
+            <div className="form-row">
+              <label className="form-label">Bezeichnung</label>
+              <input className="input" value={editItemForm.label||''} autoFocus
+                onChange={e=>setEIF(f=>({...f,label:e.target.value}))}
+                onKeyDown={e=>e.key==='Enter'&&saveEditItem()} />
+            </div>
+            <div className="form-row">
+              <label className="form-label">Kategorie</label>
+              <select className="select" value={editItemForm.category||'Sonstiges'}
+                onChange={e=>setEIF(f=>({...f,category:e.target.value}))}>
+                {categories.map(cat=><option key={cat}>{cat}</option>)}
+              </select>
+            </div>
+            <div className="form-row" style={{background:'var(--surface2)',borderRadius:10,padding:'12px 14px'}}>
+              <div className="toggle-row">
+                <span className="toggle-label">⭐ Wichtig</span>
+                <label className="toggle">
+                  <input type="checkbox" checked={editItemForm.important||false}
+                    onChange={e=>setEIF(f=>({...f,important:e.target.checked}))} />
+                  <span className="toggle-slider"></span>
+                </label>
+              </div>
+            </div>
+            <div className="form-row">
+              <label className="form-label">Farbe</label>
+              <div className="color-dots">
+                {['','#fde8d8','#fef9c3','#dcfce7','#dbeafe','#f3e8ff','#fce7f3','#fee2e2'].map(col=>(
+                  <div key={col} className={"color-dot"+(editItemForm.color===col?' sel':'')}
+                    style={{background:col||'white',border:col?'none':'1.5px dashed var(--muted)'}}
+                    onClick={()=>setEIF(f=>({...f,color:col}))}>
+                    {!col&&<span style={{fontSize:11,color:'var(--muted)',fontWeight:800}}>✕</span>}
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div className="modal-actions">
+              <button className="btn danger sm" onClick={()=>{deletePack(editItem.id);setEditItem(null);}}>Löschen</button>
+              <div style={{flex:1}}/>
+              <button className="btn secondary" onClick={()=>setEditItem(null)}>Abbrechen</button>
+              <button className="btn" onClick={saveEditItem}>Speichern</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: Bulk Import */}
+      {showBulkImport&&(
+        <div className="modal-overlay" onClick={e=>e.target===e.currentTarget&&(setShowBulkImport(false),setBulkText(''))}>
+          <div className="modal">
+            <div className="modal-title">📋 Massenimport für {activePerson}</div>
+            <p style={{fontSize:13,color:'var(--muted)',fontWeight:600,marginBottom:12}}>
+              Notiz oder Liste einfach reinkopieren — jede Zeile wird ein eigenes Item.
+              Bullet-Points, Nummern und Häkchen werden automatisch entfernt.
+            </p>
+            <div className="form-row">
+              <label className="form-label">Kategorie für alle Items</label>
+              <select className="select" value={qaCategory} onChange={e=>setQaCategory(e.target.value)}>
+                {categories.map(cat=><option key={cat}>{cat}</option>)}
+              </select>
+            </div>
+            <div className="form-row">
+              <label className="form-label">Liste einfügen</label>
+              <textarea className="notes-area" style={{minHeight:160}} value={bulkText}
+                onChange={e=>setBulkText(e.target.value)}
+                placeholder={"Reisepass\nLadekabel\nSonnencreme\nBadehose\n..."}
+                autoFocus />
+            </div>
+            {bulkText&&(
+              <div style={{fontSize:12,color:'var(--muted)',fontWeight:600,marginBottom:8}}>
+                {bulkText.split('\n').filter(l=>l.trim()).length} Items erkannt
+              </div>
+            )}
+            <div className="modal-actions">
+              <button className="btn secondary" onClick={()=>{setShowBulkImport(false);setBulkText('');}}>Abbrechen</button>
+              <button className="btn" onClick={bulkImport}>Importieren</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: Templates */}
+      {showTemplates&&<TemplatesModal tripId={trip.id} activePerson={activePerson} categories={categories} onClose={()=>setShowTemplates(false)} onImported={()=>loadData(trip.id)} />}
+
+      {/* MODAL: Add Category */}
+      {showAddCat&&(
+        <div className="modal-overlay" onClick={e=>e.target===e.currentTarget&&setShowAddCat(false)}>
+          <div className="modal">
+            <div className="modal-title">Kategorie hinzufügen</div>
+            <div className="form-row">
+              <label className="form-label">Name</label>
+              <input className="input" value={newCatName} onChange={e=>setNewCatName(e.target.value)}
+                placeholder="z.B. Sport, Bücher…" autoFocus onKeyDown={e=>e.key==='Enter'&&addCategory()} />
+            </div>
+            <div style={{display:'flex',gap:8,flexWrap:'wrap',marginBottom:12}}>
+              {['Sport','Bücher','Snacks','Baby','Haustier','Camping'].filter(s=>!categories.includes(s)).map(s=>(
+                <button key={s} className="btn sm secondary" onClick={()=>setNewCatName(s)}>{s}</button>
+              ))}
+            </div>
+            <div className="modal-actions">
+              <button className="btn secondary" onClick={()=>setShowAddCat(false)}>Abbrechen</button>
+              <button className="btn" onClick={addCategory}>Hinzufügen</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: Edit Trip */}
+      {showEditTrip&&<EditTripModal trip={trip} onSave={t=>{setTrip(t);setShowEditTrip(false);}} onClose={()=>setShowEditTrip(false)} />}
+
+      {/* MODAL: Set PIN */}
+      {showSetPin&&(
+        <div className="modal-overlay" onClick={e=>e.target===e.currentTarget&&setShowSetPin(null)}>
+          <div className="modal">
+            <SetPinModal person={showSetPin} tripId={trip.id} onClose={changed=>{ setShowSetPin(null); if(changed) setPinUnlocked(prev=>({...prev,[showSetPin]:true})); }} />
+          </div>
+        </div>
+      )}
+
+      <div className="version-footer">{version}</div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<ErrorBoundary><App /></ErrorBoundary>);
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(()=>{});
+
+</script>
+</body>
+</html>
