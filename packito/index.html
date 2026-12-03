@@ -44,6 +44,7 @@
       }
       .leaflet-tile{filter:brightness(.75) contrast(1.1);}
     }
+    .leaflet-container{isolation:isolate;z-index:0;}
     html,body{height:100%;height:100dvh;}
     #root{height:100%;}
     body{padding-top:env(safe-area-inset-top);background:var(--bg);color:var(--text);font-family:'Nunito',system-ui,sans-serif;font-size:15px;overflow:hidden;}
@@ -1081,7 +1082,7 @@ function MasterlistInline({ person, tripId, profileId }) {
   return (
     <div>
       <p style={{fontSize:13,color:'var(--muted)',fontWeight:600,marginBottom:12}}>
-        Deine persönliche Standardliste — gilt für alle deine Reisen. Übernimm sie mit einem Tipp in jede neue Packliste.
+        Standardliste für <strong style={{color:'var(--text)'}}>{person}</strong> — gilt für alle deine Reisen. Mit einem Tipp in jede neue Packliste übernehmen.
       </p>
       <div className="quick-add" style={{marginBottom:12}}>
         <input className="quick-add-input" value={newLabel} onChange={e=>setNL(e.target.value)}
@@ -1670,8 +1671,8 @@ function App() {
   };
 
   const importMaster = async () => {
-    const { data:master } = await sb.from('master_items').select('*').eq('profile_id',profile.id).eq('person',me);
-    if (!master||!master.length) { toast('Deine Standardliste ist noch leer.'); setSheet('master'); return; }
+    const { data:master } = await sb.from('master_items').select('*').eq('profile_id',profile.id).eq('person',activePerson);
+    if (!master||!master.length) { toast(`Standardliste von ${activePerson===me?'dir':activePerson} ist noch leer.`); setSheet('master'); return; }
     const exL = new Set(packItems.filter(i=>i.person===activePerson).map(i=>i.label.toLowerCase()));
     const ins = master.filter(i=>!exL.has(i.label.toLowerCase())).map(i=>({trip_id:trip.id,person:activePerson,label:i.label,important:i.important,category:i.category||'Sonstiges',checked:false,qty:1}));
     closeSheet();
@@ -1679,7 +1680,7 @@ function App() {
     const { error } = await sb.from('pack_items').insert(ins);
     if (error) { toast('Fehler: '+error.message); return; }
     loadData(trip.id);
-    toast(`${ins.length} Items aus deiner Standardliste übernommen`);
+    toast(`${ins.length} ${ins.length===1?'Item':'Items'} aus ${activePerson===me?'deiner Standardliste':`${activePerson}s Standardliste`} übernommen`);
   };
 
   const openEditItem = item => { setEditItem(item); setEIF({label:item.label,important:item.important,category:item.category||'Sonstiges',color:item.color||'',qty:item.qty||1}); };
@@ -1907,6 +1908,13 @@ function App() {
             ))}
             <button className="chip plus" onClick={()=>setSheet('persons')} title="Person hinzufügen">＋</button>
           </div>
+          {!locked&&(
+            <div className="addbar-opts" style={{padding:'0 2px 12px'}}>
+              <button className="opt" onClick={importMaster}>⭐ Standardliste übernehmen</button>
+              <button className="opt" onClick={()=>setSheet('bulk')}>📋 Liste einfügen</button>
+              <button className="opt" onClick={()=>setSheet('master')}>✏️ Standardliste</button>
+            </div>
+          )}
           {showSearch&&(
             <div className="search-bar">
               <span>🔍</span>
@@ -1938,8 +1946,7 @@ function App() {
             <div className="empty">
               <div className="empty-icon">🧳</div>
               {activePerson===me?'Deine Packliste ist noch leer.':`Noch nichts für ${activePerson}.`}
-              <div style={{fontSize:13,fontWeight:600,marginTop:4}}>Tippe unten etwas ein{activePerson===me?' oder übernimm deine Standardliste.':'.'}</div>
-              {activePerson===me&&<button className="btn sm" style={{marginTop:14}} onClick={importMaster}>⭐ Standardliste übernehmen</button>}
+              <div style={{fontSize:13,fontWeight:600,marginTop:4}}>Tippe unten etwas ein oder importiere eine Liste.</div>
             </div>
           )}
 
@@ -2087,7 +2094,7 @@ function App() {
       {sheet==='persons'&&<PersonsSheet trip={trip} me={me} profile={profile} packItems={packItems} onClose={closeSheet}
         onTripUpdate={t=>setTrip(prev=>({...prev,...t}))}
         onRenamed={(o,n)=>{ if(claimedPerson===o) setClaimedPerson(n); if(activePerson===o) setAP(n); if(todoFilter===o) setTodoFilter(n); loadData(trip.id);
-          if (claimedPerson===o) sb.from('master_items').update({person:n}).eq('profile_id',profile.id).eq('person',o); }}
+          sb.from('master_items').update({person:n}).eq('profile_id',profile.id).eq('person',o); }}
         onRemoved={p=>{ if(activePerson===p) setAP(me); if(todoFilter===p) setTodoFilter(''); loadData(trip.id); }} />}
 
       {sheet==='share'&&(
@@ -2109,8 +2116,8 @@ function App() {
         <div className="modal-overlay" onClick={e=>e.target===e.currentTarget&&closeSheet()}>
           <div className="modal">
             <div className="modal-title" style={{marginBottom:10}}>Packliste {activePerson===me?'':`· ${activePerson}`}</div>
-            {activePerson===me&&<button className="menu-item" onClick={importMaster}><span className="mi">⭐</span><div>Standardliste übernehmen<small>Deine Dauerbrenner mit einem Tipp</small></div></button>}
-            <button className="menu-item" onClick={()=>setSheet('master')}><span className="mi">📝</span><div>Standardliste bearbeiten<small>Gilt für alle deine Reisen</small></div></button>
+            <button className="menu-item" onClick={importMaster}><span className="mi">⭐</span><div>Standardliste übernehmen<small>{activePerson===me?'Deine':`${activePerson}s`} Dauerbrenner mit einem Tipp</small></div></button>
+            <button className="menu-item" onClick={()=>setSheet('master')}><span className="mi">📝</span><div>Standardliste bearbeiten<small>Je Person, gilt für alle Reisen</small></div></button>
             <button className="menu-item" onClick={()=>setSheet('bulk')}><span className="mi">📋</span><div>Liste einfügen<small>Aus Notizen-App reinkopieren</small></div></button>
             <button className="menu-item" onClick={()=>setSheet('addCat')}><span className="mi">🏷️</span><div>Kategorie hinzufügen</div></button>
             {activePerson===me&&claimedPerson&&<button className="menu-item" onClick={()=>setSheet('setPin')}><span className="mi">🔒</span><div>PIN für meine Liste<small>Sichtsperre für Mitreisende</small></div></button>}
@@ -2122,8 +2129,13 @@ function App() {
       {sheet==='master'&&(
         <div className="modal-overlay" onClick={e=>e.target===e.currentTarget&&closeSheet()}>
           <div className="modal">
-            <div className="modal-title">⭐ Meine Standardliste</div>
-            <MasterlistInline person={me} tripId={trip.id} profileId={profile.id} />
+            <div className="modal-title" style={{marginBottom:12}}>⭐ Standardliste</div>
+            <div className="chips">
+              {trip.persons.map(p=>(
+                <button key={p} className={`chip ${activePerson===p?'on':''}`} onClick={()=>setAP(p)}><Avatar name={p} size={26}/>{p===me?'Ich':p}</button>
+              ))}
+            </div>
+            <MasterlistInline key={activePerson} person={activePerson} tripId={trip.id} profileId={profile.id} />
             <button className="btn full secondary" style={{marginTop:14}} onClick={()=>{closeSheet();loadData(trip.id);}}>Fertig</button>
           </div>
         </div>
