@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="UTF-8">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#f4f7f6;--surface:#fff;--soft:#eef6f5;--line:#e3ecea;
+  --teal:#159a90;--teal-d:#0e6f68;--mint:#bfe9e4;--orange:#f59b42;--coral:#f2785c;
+  --text:#14302d;--muted:#7a9390;--green:#22b07d;
+  --r-xl:28px;--r-lg:22px;--r-md:16px;
+  --shadow:0 6px 24px rgba(20,48,45,.07),0 1px 3px rgba(20,48,45,.05);
+}
+body{background:#dfe9e7;font-family:Nunito,system-ui,sans-serif;color:var(--text);padding:40px;display:flex;flex-direction:column;gap:28px;align-items:center}
+h1{font-size:30px;font-weight:900}
+.sub{color:#557571;font-weight:700;margin-top:-18px}
+.row{display:flex;gap:36px;align-items:flex-start}
+.cap{text-align:center;font-weight:800;font-size:15px;margin-top:14px;color:#2b4f4b}
+.phone{width:375px;height:780px;background:var(--bg);border-radius:46px;overflow:hidden;position:relative;box-shadow:0 30px 60px rgba(20,48,45,.25),0 0 0 10px #14302d;display:flex;flex-direction:column}
+.status{height:44px;display:flex;justify-content:space-between;align-items:center;padding:0 28px;font-size:13px;font-weight:800}
+.content{flex:1;overflow:hidden;padding:4px 18px 100px}
+/* bottom nav */
+.nav{position:absolute;left:14px;right:14px;bottom:18px;height:66px;background:rgba(255,255,255,.92);backdrop-filter:blur(12px);border-radius:24px;box-shadow:0 10px 30px rgba(20,48,45,.14);display:flex;justify-content:space-around;align-items:center}
+.nav div{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10.5px;font-weight:800;color:var(--muted);width:60px;padding:6px 0;border-radius:16px}
+.nav div span{font-size:20px;filter:grayscale(1);opacity:.6}
+.nav div.on{color:var(--teal-d);background:var(--soft)}
+.nav div.on span{filter:none;opacity:1}
+/* header */
+.top{display:flex;justify-content:space-between;align-items:center;margin:6px 0 14px}
+.top .title{font-size:24px;font-weight:900;letter-spacing:-.3px}
+.top .small{font-size:12px;color:var(--muted);font-weight:700}
+.iconbtn{width:42px;height:42px;border-radius:50%;background:var(--surface);box-shadow:var(--shadow);display:flex;align-items:center;justify-content:center;font-size:18px}
+/* hero */
+.hero{border-radius:var(--r-xl);padding:20px;color:#fff;background:linear-gradient(135deg,#1fb5a8 0%,#5cc5a8 45%,#f5a04a 100%);box-shadow:0 14px 30px rgba(31,181,168,.35);position:relative;overflow:hidden}
+.hero:after{content:"";position:absolute;right:-30px;top:-30px;width:150px;height:150px;border-radius:50%;background:rgba(255,255,255,.14)}
+.hero .dest{font-size:13px;font-weight:800;opacity:.9}
+.hero .name{font-size:24px;font-weight:900;margin:2px 0 12px}
+.hero .big{display:flex;align-items:baseline;gap:8px}
+.hero .big b{font-size:56px;line-height:1;font-weight:900}
+.hero .big span{font-weight:800;font-size:15px;opacity:.95}
+.hero .dates{margin-top:10px;display:inline-block;background:rgba(255,255,255,.22);padding:6px 12px;border-radius:99px;font-size:12px;font-weight:800}
+/* cards */
+.card{background:var(--surface);border-radius:var(--r-lg);padding:16px;box-shadow:var(--shadow);margin-top:14px}
+.card h3{font-size:15px;font-weight:900;display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.card h3 small{font-size:12px;color:var(--teal);font-weight:800}
+.people{display:flex;gap:14px}
+.person{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;font-weight:800}
+.ring{width:54px;height:54px;border-radius:50%;display:flex;align-items:center;justify-content:center;position:relative}
+.av{width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:900;font-size:17px}
+.add{width:54px;height:54px;border-radius:50%;border:2px dashed #b9d6d2;display:flex;align-items:center;justify-content:center;font-size:24px;color:var(--teal);font-weight:700}
+.pct{font-size:11px;color:var(--muted);font-weight:800;margin-top:-4px}
+.weather{display:flex;gap:8px}
+.wd{flex:1;background:var(--soft);border-radius:16px;padding:8px 0;text-align:center;font-size:11px;font-weight:800;color:var(--muted)}
+.wd div{font-size:20px;margin:2px 0}
+.wd b{color:var(--text);font-size:13px}
+.quick{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.qa{background:var(--surface);border-radius:20px;padding:14px;box-shadow:var(--shadow);font-weight:900;font-size:14px}
+.qa span{display:flex;width:38px;height:38px;border-radius:12px;align-items:center;justify-content:center;font-size:19px;margin-bottom:8px}
+.qa small{display:block;color:var(--muted);font-size:11.5px;font-weight:700;margin-top:2px}
+/* chips */
+.chips{display:flex;gap:8px;margin-bottom:14px}
+.chip{display:flex;align-items:center;gap:7px;padding:5px 12px 5px 5px;background:var(--surface);border-radius:99px;font-weight:800;font-size:13px;box-shadow:var(--shadow);color:var(--muted)}
+.chip .av{width:26px;height:26px;font-size:11px}
+.chip.on{background:var(--text);color:#fff}
+.chip.plus{padding:5px 12px;color:var(--teal);border:2px dashed #b9d6d2;box-shadow:none;background:transparent}
+.search{display:flex;align-items:center;gap:10px;background:var(--surface);border-radius:99px;padding:11px 16px;box-shadow:var(--shadow);color:var(--muted);font-weight:700;font-size:14px;margin-bottom:14px}
+.prog{background:var(--surface);border-radius:var(--r-lg);padding:14px 16px;box-shadow:var(--shadow);display:flex;align-items:center;gap:14px;margin-bottom:6px}
+.prog .circle{width:52px;height:52px;border-radius:50%;background:conic-gradient(var(--teal) 0 62%,var(--soft) 62% 100%);display:flex;align-items:center;justify-content:center}
+.prog .circle i{width:40px;height:40px;background:#fff;border-radius:50%;display:flex;align-items:center;justify-content:center;font-style:normal;font-weight:900;font-size:13px}
+.prog b{font-size:16px;font-weight:900}.prog small{display:block;color:var(--muted);font-weight:700;font-size:12px}
+.cat{display:flex;justify-content:space-between;align-items:center;margin:16px 4px 8px;font-size:13px;font-weight:900}
+.cat small{color:var(--muted);font-weight:800}
+.group{background:var(--surface);border-radius:var(--r-lg);box-shadow:var(--shadow);overflow:hidden}
+.item{display:flex;align-items:center;gap:12px;padding:12px 14px;border-bottom:1px solid var(--line);font-weight:700;font-size:14.5px}
+.item:last-child{border-bottom:none}
+.cb{width:26px;height:26px;border-radius:50%;border:2.5px solid #c6dcd9;flex-shrink:0;display:flex;align-items:center;justify-content:center;color:#fff;font-size:14px;font-weight:900}
+.cb.done{background:var(--green);border-color:var(--green)}
+.item .lbl{flex:1}
+.item.done .lbl{color:var(--muted);text-decoration:line-through;font-weight:600}
+.qty{background:var(--soft);border-radius:99px;padding:3px 10px;font-size:12px;font-weight:900;color:var(--teal-d)}
+.star{color:var(--orange);font-size:14px}
+.fab{position:absolute;left:18px;right:18px;bottom:96px;display:flex;align-items:center;gap:10px;background:var(--surface);border-radius:99px;padding:6px 6px 6px 18px;box-shadow:0 10px 30px rgba(20,48,45,.16);font-weight:700;color:var(--muted);font-size:14px}
+.fab .go{margin-left:auto;width:42px;height:42px;border-radius:50%;background:linear-gradient(135deg,#1fb5a8,#159a90);color:#fff;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:600}
+.fab .tag{background:var(--soft);color:var(--teal-d);border-radius:99px;padding:6px 10px;font-size:12px;font-weight:800}
+/* sheet */
+.dim{position:absolute;inset:0;background:rgba(20,48,45,.35)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--surface);border-radius:32px 32px 0 0;padding:12px 20px 30px}
+.grab{width:44px;height:5px;border-radius:9px;background:#d7e4e2;margin:0 auto 16px}
+.sheet h2{font-size:21px;font-weight:900}
+.sheet p{color:var(--muted);font-size:13px;font-weight:700;margin:4px 0 16px}
+.prow{display:flex;align-items:center;gap:12px;padding:10px 12px;background:var(--bg);border-radius:18px;margin-bottom:8px;font-weight:800}
+.prow .av{width:40px;height:40px;font-size:15px}
+.prow .nm{flex:1}.prow .nm small{display:block;font-size:11.5px;color:var(--muted);font-weight:700}
+.badge{font-size:11px;font-weight:900;padding:4px 9px;border-radius:99px}
+.mini{width:34px;height:34px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;box-shadow:var(--shadow)}
+.inp{display:flex;gap:8px;margin-top:12px}
+.inp div{flex:1;background:var(--bg);border:2px solid var(--teal);border-radius:18px;padding:13px 16px;font-weight:700;color:var(--text)}
+.btn{background:linear-gradient(135deg,#1fb5a8,#159a90);color:#fff;border-radius:18px;padding:14px 20px;font-weight:900;font-size:15px;text-align:center;box-shadow:0 8px 18px rgba(21,154,144,.3)}
+.btn.ghost{background:var(--soft);color:var(--teal-d);box-shadow:none}
+.share{display:flex;align-items:center;gap:12px;margin-top:16px;background:linear-gradient(135deg,#fff4e8,#ffe9d6);border-radius:20px;padding:14px}
+.share b{font-size:20px;letter-spacing:4px;font-family:ui-monospace,monospace;color:#c2621a}
+.share small{display:block;color:#a0643a;font-weight:700;font-size:11.5px}
+/* start */
+.brand{display:flex;align-items:center;gap:12px;margin:14px 0 22px}
+.brand img{width:58px;height:58px;border-radius:18px;box-shadow:var(--shadow)}
+.brand b{font-size:26px;font-weight:900;display:block}
+.brand small{color:var(--muted);font-weight:700;font-size:13px}
+.trip{border-radius:var(--r-xl);padding:18px;margin-bottom:12px;color:#fff;position:relative;overflow:hidden;box-shadow:var(--shadow)}
+.trip .t1{font-size:12px;font-weight:800;opacity:.9}
+.trip .t2{font-size:21px;font-weight:900;margin:2px 0 14px}
+.trip .t3{display:flex;justify-content:space-between;align-items:center}
+.stack{display:flex}.stack .av{width:30px;height:30px;font-size:12px;border:2.5px solid rgba(255,255,255,.9);margin-left:-8px}.stack .av:first-child{margin-left:0}
+.pill{background:rgba(255,255,255,.25);border-radius:99px;padding:6px 12px;font-weight:900;font-size:13px}
+.trip.grey{background:var(--surface);color:var(--text)}
+.trip.grey .pill{background:var(--soft);color:var(--teal-d)}
+.label{font-size:12px;font-weight:900;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin:6px 4px 10px}
+</style></head><body>
+<h1>Packito – Redesign-Vorschlag</h1>
+<div class="sub">Runder, luftiger, Farben aus dem App-Icon (Türkis → Orange) · Bottom-Navigation statt 7 Tabs</div>
+<div class="row">
+
+<!-- 1 START -->
+<div><div class="phone">
+ <div class="status"><span>9:41</span><span>●●● 100%</span></div>
+ <div class="content">
+  <div class="brand"><img src="icon.png"><div><b>Packito</b><small>Hallo Gianluca 👋</small></div></div>
+  <div class="label">Deine Reisen</div>
+  <div class="trip" style="background:linear-gradient(135deg,#1fb5a8,#5cc5a8 50%,#f5a04a)">
+   <div class="t1">📍 Dublin, Irland</div><div class="t2">Dublin 2026</div>
+   <div class="t3"><div class="stack"><div class="av" style="background:#f2785c">G</div><div class="av" style="background:#6c7ff2">M</div><div class="av" style="background:#22b07d">L</div></div><div class="pill">in 23 Tagen</div></div>
+  </div>
+  <div class="trip" style="background:linear-gradient(135deg,#6c7ff2,#a07ff2)">
+   <div class="t1">📍 Mallorca</div><div class="t2">Sommer am Meer</div>
+   <div class="t3"><div class="stack"><div class="av" style="background:#f2785c">G</div><div class="av" style="background:#f59b42">A</div></div><div class="pill">Juli</div></div>
+  </div>
+  <div class="trip grey">
+   <div class="t1" style="color:var(--muted)">Abgeschlossen</div><div class="t2">Wien Wochenende</div>
+   <div class="t3"><div class="stack"><div class="av" style="background:#f2785c">G</div></div><div class="pill">✓ alles gepackt</div></div>
+  </div>
+  <div style="display:grid;grid-template-columns:1.4fr 1fr;gap:10px;margin-top:6px"><div class="btn">＋ Neue Reise</div><div class="btn ghost">Code eingeben</div></div>
+ </div>
+</div><div class="cap">① Startseite: Reisen als Karten</div></div>
+
+<!-- 2 OVERVIEW -->
+<div><div class="phone">
+ <div class="status"><span>9:41</span><span>●●● 100%</span></div>
+ <div class="content">
+  <div class="top"><div><div class="small">← Meine Reisen</div><div class="title">Übersicht</div></div><div style="display:flex;gap:8px"><div class="iconbtn">📤</div><div class="iconbtn">⚙️</div></div></div>
+  <div class="hero"><div class="dest">📍 Berlin → Dublin</div><div class="name">Dublin 2026</div>
+   <div class="big"><b>23</b><span>Tage bis zur Abreise</span></div><div class="dates">14. – 21. Juni 2026</div></div>
+  <div class="card"><h3>Mitreisende <small>Verwalten</small></h3>
+   <div class="people">
+    <div class="person"><div class="ring" style="background:conic-gradient(#22b07d 0 80%,#eef6f5 0)"><div class="av" style="background:#f2785c">G</div></div>Gianluca<div class="pct">80 %</div></div>
+    <div class="person"><div class="ring" style="background:conic-gradient(#f59b42 0 45%,#eef6f5 0)"><div class="av" style="background:#6c7ff2">M</div></div>Mareike<div class="pct">45 %</div></div>
+    <div class="person"><div class="ring" style="background:conic-gradient(#f2785c 0 10%,#eef6f5 0)"><div class="av" style="background:#22b07d">L</div></div>Luca<div class="pct">10 %</div></div>
+    <div class="person"><div class="add">＋</div><span style="color:var(--teal)">Hinzufügen</span></div>
+   </div></div>
+  <div class="card"><h3>Wetter in Dublin <small>7 Tage</small></h3>
+   <div class="weather"><div class="wd">Mo<div>🌤️</div><b>17°</b></div><div class="wd">Di<div>🌧️</div><b>14°</b></div><div class="wd">Mi<div>☁️</div><b>15°</b></div><div class="wd">Do<div>☀️</div><b>19°</b></div><div class="wd">Fr<div>🌦️</div><b>16°</b></div></div></div>
+  <div class="quick">
+   <div class="qa"><span style="background:#fff1e3">✅</span>3 To-dos offen<small>1 heute fällig</small></div>
+   <div class="qa"><span style="background:#e9edff">📂</span>Dokumente<small>5 Dateien</small></div>
+  </div>
+ </div>
+ <div class="nav"><div class="on"><span>🏠</span>Reise</div><div><span>🧳</span>Packen</div><div><span>✅</span>To-dos</div><div><span>📅</span>Plan</div><div><span>💬</span>Chat</div></div>
+</div><div class="cap">② Übersicht: Countdown-Hero + Personen sichtbar</div></div>
+
+<!-- 3 PACK -->
+<div><div class="phone">
+ <div class="status"><span>9:41</span><span>●●● 100%</span></div>
+ <div class="content">
+  <div class="top"><div class="title">Packliste</div><div class="iconbtn">⋯</div></div>
+  <div class="chips"><div class="chip on"><div class="av" style="background:#f2785c">G</div>Ich</div><div class="chip"><div class="av" style="background:#6c7ff2">M</div>Mareike</div><div class="chip"><div class="av" style="background:#22b07d">L</div>Luca</div><div class="chip plus">＋</div></div>
+  <div class="prog"><div class="circle"><i>62%</i></div><div><b>13 von 21 gepackt</b><small>Noch 2 wichtige Sachen offen ⭐</small></div></div>
+  <div class="cat">📄 Dokumente <small>2 / 4</small></div>
+  <div class="group">
+   <div class="item"><div class="cb"></div><div class="lbl">Reisepass</div><span class="star">★</span></div>
+   <div class="item"><div class="cb"></div><div class="lbl">Krankenversicherungskarte</div><span class="star">★</span></div>
+   <div class="item done"><div class="cb done">✓</div><div class="lbl">Bordkarte</div></div>
+  </div>
+  <div class="cat">👕 Kleidung <small>5 / 8</small></div>
+  <div class="group">
+   <div class="item"><div class="cb"></div><div class="lbl">T-Shirts</div><span class="qty">× 5</span></div>
+   <div class="item"><div class="cb"></div><div class="lbl">Regenjacke</div></div>
+  </div>
+ </div>
+ <div class="fab">Item hinzufügen…<span class="tag">👕 Kleidung</span><div class="go">＋</div></div>
+ <div class="nav"><div><span>🏠</span>Reise</div><div class="on"><span>🧳</span>Packen</div><div><span>✅</span>To-dos</div><div><span>📅</span>Plan</div><div><span>💬</span>Chat</div></div>
+</div><div class="cap">③ Packliste: Eingabe immer unten griffbereit</div></div>
+
+<!-- 4 PERSONS SHEET -->
+<div><div class="phone">
+ <div class="status"><span>9:41</span><span>●●● 100%</span></div>
+ <div class="content" style="filter:blur(1px)">
+  <div class="top"><div class="title">Übersicht</div></div>
+  <div class="hero"><div class="dest">📍 Berlin → Dublin</div><div class="name">Dublin 2026</div><div class="big"><b>23</b><span>Tage</span></div></div>
+ </div>
+ <div class="dim"></div>
+ <div class="sheet"><div class="grab"></div>
+  <h2>Mitreisende</h2><p>Jederzeit Personen hinzufügen, umbenennen oder entfernen.</p>
+  <div class="prow"><div class="av" style="background:#f2785c">G</div><div class="nm">Gianluca<small>Das bist du · 21 Items</small></div><span class="badge" style="background:#e3f6ef;color:#178a60">Du</span></div>
+  <div class="prow"><div class="av" style="background:#6c7ff2">M</div><div class="nm">Mareike<small>Beigetreten · 18 Items</small></div><div class="mini">✏️</div><div class="mini">🗑️</div></div>
+  <div class="prow"><div class="av" style="background:#22b07d">L</div><div class="nm">Luca<small>Noch nicht beigetreten</small></div><div class="mini">✏️</div><div class="mini">🗑️</div></div>
+  <div class="inp"><div>Anna|</div></div>
+  <div class="btn" style="margin-top:10px">＋ Person hinzufügen</div>
+  <div class="share"><div style="font-size:26px">🔗</div><div style="flex:1"><small>Einladen per Code</small><b>K7Q2XD</b></div><div class="mini" style="width:auto;padding:0 12px;border-radius:99px;font-weight:900;font-size:12px;color:#c2621a">Teilen</div></div>
+ </div>
+</div><div class="cap">④ Personen nachträglich verwalten</div></div>
+
+</div></body></html>
