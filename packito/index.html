@@ -153,6 +153,17 @@
     .quick-imp{width:36px;height:36px;border-radius:50%;border:none;background:var(--surface);cursor:pointer;font-size:15px;display:flex;align-items:center;justify-content:center;flex-shrink:0;filter:grayscale(1);opacity:.6;}
     .quick-imp.on{filter:none;opacity:1;background:var(--imp-bg);}
     .card .quick-add{background:var(--surface2);}
+    .qty-opt{display:flex;align-items:center;gap:2px;background:var(--surface2);border-radius:99px;padding:2px;flex-shrink:0;}
+    .qty-opt button{width:26px;height:26px;border-radius:50%;border:none;background:var(--surface);color:var(--accent-d);font-weight:900;font-size:14px;cursor:pointer;}
+    .qty-opt span{font-size:12px;font-weight:900;color:var(--accent-d);min-width:30px;text-align:center;}
+    .sync-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;}
+    .sync-btn{display:flex;align-items:center;gap:10px;background:var(--accent-ll);border:none;border-radius:18px;padding:12px;text-align:left;cursor:pointer;color:var(--text);}
+    .sync-btn:disabled{opacity:.6;}
+    .sync-btn b{display:block;font-size:14px;font-weight:900;}
+    .sync-btn small{display:block;font-size:11.5px;color:var(--muted);font-weight:700;}
+    .sync-ic{font-size:20px;}
+    .std-edit{padding:12px;background:var(--surface);border-bottom:1px solid var(--border);}
+    .cat-chips{display:flex;flex-wrap:wrap;gap:6px;}
     .fab-row{position:absolute;left:14px;right:14px;bottom:calc(var(--nav-h) + 24px + var(--safe-b));z-index:40;}
     /* Forms */
     .input,.select{background:var(--surface2);border:2px solid transparent;border-radius:var(--r-md);color:var(--text);padding:12px 14px;font-size:15px;font-family:inherit;font-weight:700;outline:none;transition:border-color .15s;width:100%;}
@@ -923,77 +934,215 @@ function ChatTab({ tripId, activePerson }) {
   );
 }
 
-// ── MASTERLISTE INLINE ─────────────────────────────────────
-function MasterlistInline({ person, tripId, profileId }) {
-  const [items, setItems]  = useState([]);
-  const [loading, setLoad] = useState(true);
-  const [newLabel, setNL]  = useState('');
-  const [newImp, setNI]    = useState(false);
+// ── EINGABE-HILFEN: Menge & mehrzeiliges Einfügen ──────────
+// "3x T-Shirts", "T-Shirts x3", "T-Shirts ×3" → {label:'T-Shirts', qty:3}
+function parseEntry(raw) {
+  let s = String(raw).replace(/^[\s\-–•*·▪✓✗☐☑✅🔲]+/u,'').replace(/^\d+[.)]\s+/,'').trim();
+  let qty = 1, m;
+  if ((m = s.match(/^(\d{1,3})\s*[x×]\s+(.+)$/i)) || (m = s.match(/^(\d{1,3})[x×](\S.*)$/i))) { qty = +m[1]; s = m[2]; }
+  else if ((m = s.match(/^(.+?)\s+[x×]\s*(\d{1,3})$/i))) { s = m[1]; qty = +m[2]; }
+  return { label: s.trim(), qty: Math.max(1, qty||1) };
+}
+const splitEntries = text => String(text).split(/\r?\n/).map(parseEntry).filter(e=>e.label && e.label.length<100);
+
+// master_items.qty ist optional: fehlt die Spalte, wird ohne Menge gespeichert
+let MASTER_QTY = true;
+const stripQty = ({qty, ...r}) => r;
+async function masterInsert(rows) {
+  let r = await sb.from('master_items').insert(MASTER_QTY ? rows : rows.map(stripQty)).select();
+  if (r.error && MASTER_QTY && /qty/i.test(r.error.message)) {
+    MASTER_QTY = false;
+    toast('Mengen in der Standardliste brauchen ein Datenbank-Update (Spalte qty).');
+    r = await sb.from('master_items').insert(rows.map(stripQty)).select();
+  }
+  return r;
+}
+async function masterUpdate(id, upd) {
+  let r = await sb.from('master_items').update(MASTER_QTY ? upd : stripQty(upd)).eq('id', id);
+  if (r.error && MASTER_QTY && /qty/i.test(r.error.message)) {
+    MASTER_QTY = false;
+    r = await sb.from('master_items').update(stripQty(upd)).eq('id', id);
+  }
+  return r;
+}
+
+function QtyStepper({ value, onChange, small }) {
+  return (
+    <div className={small?'qty-opt':'stepper'}>
+      <button type="button" onClick={()=>onChange(Math.max(1,(value||1)-1))} aria-label="weniger">−</button>
+      <span>{small?`× ${value||1}`:(value||1)}</span>
+      <button type="button" onClick={()=>onChange((value||1)+1)} aria-label="mehr">＋</button>
+    </div>
+  );
+}
+
+// ── STANDARDLISTE ──────────────────────────────────────────
+function StandardListSheet({ trip, person, persons, me, profile, categories, packItems, onSelectPerson, onAddCategory, onPackChanged, onClose }) {
+  const [items, setItems]   = useState([]);
+  const [loading, setLoad]  = useState(true);
+  const [input, setInput]   = useState('');
+  const [qty, setQty]       = useState(1);
+  const [cat, setCat]       = useState('Sonstiges');
+  const [imp, setImp]       = useState(false);
+  const [editId, setEditId] = useState(null);
+  const [form, setForm]     = useState({});
+  const [busy, setBusy]     = useState(false);
 
   const load = useCallback(async () => {
-    const { data } = await sb.from('master_items').select('*').eq('person',person).eq('profile_id',profileId).order('label');
+    const { data } = await sb.from('master_items').select('*').eq('profile_id',profile.id).eq('person',person).order('label');
     setItems(data||[]); setLoad(false);
-  },[person,profileId]);
-  useEffect(()=>{setLoad(true);load();},[load]);
+  },[person, profile.id]);
+  useEffect(()=>{ setLoad(true); setEditId(null); load(); },[load]);
 
-  const addItem = async () => {
-    if (!newLabel.trim()) return;
-    const { data, error } = await sb.from('master_items').insert({person,label:newLabel.trim(),important:newImp,category:'Sonstiges',profile_id:profileId}).select().single();
-    if (!error&&data) setItems(prev=>[...prev,data].sort((a,b)=>a.label.localeCompare(b.label)));
-    setNL(''); setNI(false);
+  const who = person===me ? 'Meine' : `${person}s`;
+  const cats = [...new Set([...categories, ...items.map(i=>i.category||'Sonstiges')])];
+  const lc = s => s.trim().toLowerCase();
+  const packMine = packItems.filter(i=>i.person===person);
+  const inPack = new Set(packMine.map(i=>lc(i.label)));
+  const inStd  = new Set(items.map(i=>lc(i.label)));
+  const toPack = items.filter(i=>!inPack.has(lc(i.label)));
+  const fromPack = packMine.filter((i,idx,arr)=>!inStd.has(lc(i.label)) && arr.findIndex(x=>lc(x.label)===lc(i.label))===idx);
+
+  const newCategory = async () => {
+    const n = (prompt('Name der neuen Kategorie:')||'').trim();
+    if (!n) return null;
+    await onAddCategory([n]);
+    return n;
   };
-  const deleteItem = async id => { await sb.from('master_items').delete().eq('id',id); setItems(prev=>prev.filter(i=>i.id!==id)); };
-  const copyFromTrip = async () => {
-    const { data:ti } = await sb.from('pack_items').select('label,important,category').eq('trip_id',tripId).eq('person',person);
-    if (!ti||!ti.length) { toast('Keine Items in Packliste.'); return; }
-    const ex = new Set(items.map(i=>i.label.toLowerCase()));
-    const ins = ti.filter(i=>!ex.has(i.label.toLowerCase())).map(i=>({person,label:i.label,important:i.important,category:i.category||'Sonstiges',profile_id:profileId}));
-    if (!ins.length) { toast('Alle Items bereits vorhanden.'); return; }
-    const { data } = await sb.from('master_items').insert(ins).select();
-    if (data) setItems(prev=>[...prev,...data].sort((a,b)=>a.label.localeCompare(b.label)));
-    toast(`${ins.length} Items hinzugefügt.`);
-  };
-  const importToTrip = async () => {
-    const { data:ex } = await sb.from('pack_items').select('label').eq('trip_id',tripId).eq('person',person);
-    const exL = new Set((ex||[]).map(i=>i.label.toLowerCase()));
-    const ins = items.filter(i=>!exL.has(i.label.toLowerCase())).map(i=>({trip_id:tripId,person,label:i.label,important:i.important,category:i.category||'Sonstiges',checked:false}));
-    if (!ins.length) { toast('Alle bereits in Packliste.'); return; }
-    const { error } = await sb.from('pack_items').insert(ins);
+
+  const add = async (text) => {
+    const entries = splitEntries(text ?? input);
+    if (!entries.length) return;
+    if (entries.length===1 && entries[0].qty===1) entries[0].qty = qty;
+    const seen = new Set(inStd);
+    const rows = [];
+    for (const e of entries) { const k=lc(e.label); if (seen.has(k)) continue; seen.add(k); rows.push({person,label:e.label,qty:e.qty,important:imp,category:cat,profile_id:profile.id}); }
+    setInput(''); setQty(1); setImp(false);
+    if (!rows.length) { toast('Steht schon in der Standardliste.'); return; }
+    const { error } = await masterInsert(rows);
     if (error) { toast('Fehler: '+error.message); return; }
-    toast(`${ins.length} Items in Packliste übernommen.`);
+    if (rows.length>1) toast(`${rows.length} Einträge hinzugefügt`);
+    load();
   };
+
+  const importToPack = async () => {
+    if (!toPack.length) { toast(items.length?'Alles ist schon in der Packliste.':'Die Standardliste ist noch leer.'); return; }
+    setBusy(true);
+    const missingCats = [...new Set(toPack.map(i=>i.category||'Sonstiges'))].filter(c=>!categories.includes(c));
+    if (missingCats.length) await onAddCategory(missingCats);
+    const { error } = await sb.from('pack_items').insert(toPack.map(i=>({trip_id:trip.id,person,label:i.label,important:!!i.important,category:i.category||'Sonstiges',checked:false,qty:i.qty||1})));
+    setBusy(false);
+    if (error) { toast('Fehler: '+error.message); return; }
+    onPackChanged();
+    toast(`${toPack.length} ${toPack.length===1?'Eintrag':'Einträge'} in die Packliste übernommen`);
+  };
+
+  const saveFromPack = async () => {
+    if (!fromPack.length) { toast('Keine neuen Einträge in der Packliste.'); return; }
+    setBusy(true);
+    const { error } = await masterInsert(fromPack.map(i=>({person,label:i.label.trim(),qty:i.qty||1,important:!!i.important,category:i.category||'Sonstiges',profile_id:profile.id})));
+    setBusy(false);
+    if (error) { toast('Fehler: '+error.message); return; }
+    toast(`${fromPack.length} ${fromPack.length===1?'Eintrag':'Einträge'} in die Standardliste übernommen`);
+    load();
+  };
+
+  const startEdit = i => { setEditId(i.id); setForm({label:i.label,category:i.category||'Sonstiges',qty:i.qty||1,important:!!i.important}); };
+  const saveEdit = async () => {
+    const upd = {label:(form.label||'').trim(),category:form.category,qty:form.qty||1,important:!!form.important};
+    if (!upd.label) return;
+    setItems(prev=>prev.map(i=>i.id===editId?{...i,...upd}:i));
+    setEditId(null);
+    const { error } = await masterUpdate(editId, upd);
+    if (error) { toast('Fehler: '+error.message); load(); }
+  };
+  const del = async i => {
+    setItems(prev=>prev.filter(x=>x.id!==i.id)); setEditId(null);
+    await sb.from('master_items').delete().eq('id',i.id);
+    toast(`„${i.label}“ entfernt`, {action:{label:'Rückgängig', run: async()=>{ await masterInsert([stripId(i)]); load(); }}});
+  };
+  const stripId = ({id, created_at, ...r}) => r;
+
+  const groups = cats.map(c=>[c, items.filter(i=>(i.category||'Sonstiges')===c)]).filter(([,l])=>l.length);
 
   return (
-    <div>
-      <p style={{fontSize:13,color:'var(--muted)',fontWeight:600,marginBottom:12}}>
-        Standardliste für <strong style={{color:'var(--text)'}}>{person}</strong> — gilt für alle deine Reisen. Mit einem Tipp in jede neue Packliste übernehmen.
-      </p>
-      <div className="quick-add" style={{marginBottom:12}}>
-        <input className="quick-add-input" value={newLabel} onChange={e=>setNL(e.target.value)}
-          placeholder="Item zur Standardliste…" onKeyDown={e=>e.key==='Enter'&&addItem()} />
-        <button className={`quick-imp ${newImp?'on':''}`} onClick={()=>setNI(!newImp)}>⭐</button>
-        <button className="quick-add-btn" onClick={addItem}>+</button>
-      </div>
-      <div style={{display:'flex',gap:8,marginBottom:14,flexWrap:'wrap'}}>
-        <button className="btn sm secondary" onClick={copyFromTrip}>⬆️ Aus Packliste</button>
-        {items.length>0&&<button className="btn sm" onClick={importToTrip}>⬇️ In Packliste</button>}
-      </div>
-      {loading&&<div style={{color:'var(--muted)',textAlign:'center',padding:20}}>Lädt…</div>}
-      {!loading&&!items.length&&<div className="empty"><div className="empty-icon">📝</div>Noch leer.</div>}
-      {items.map(item=>(
-        <div key={item.id} className={`item-row ${item.important?'important':''}`}>
-          <span className="item-label">{item.label}</span>
-          {item.important&&<span style={{fontSize:12,color:'var(--imp)',fontWeight:800}}>⭐</span>}
-          <button className="ghost-btn" title="In Packliste" onClick={async()=>{
-            const { data:ex } = await sb.from('pack_items').select('label').eq('trip_id',tripId).eq('person',person);
-            const exL = new Set((ex||[]).map(i=>i.label.toLowerCase()));
-            if (exL.has(item.label.toLowerCase())) { toast('Bereits in Packliste.'); return; }
-            await sb.from('pack_items').insert({trip_id:tripId,person,label:item.label,important:item.important,category:item.category||'Sonstiges',checked:false,qty:1});
-            toast(`"${item.label}" zur Packliste hinzugefügt.`);
-          }}>+</button>
-          <button className="delete-btn" onClick={()=>deleteItem(item.id)}>✕</button>
+    <div className="modal-overlay" onClick={e=>e.target===e.currentTarget&&onClose()}>
+      <div className="modal">
+        <div className="modal-title" style={{marginBottom:12}}>⭐ Standardliste</div>
+        {persons.length>1&&(
+          <div className="chips">
+            {persons.map(p=>(
+              <button key={p} className={`chip ${person===p?'on':''}`} onClick={()=>onSelectPerson(p)}><Avatar name={p} size={26}/>{p===me?'Ich':p}</button>
+            ))}
+          </div>
+        )}
+        <div className="modal-sub" style={{marginBottom:12}}>{who} Dauerbrenner für alle Reisen.</div>
+
+        <div className="sync-row">
+          <button className="sync-btn" disabled={busy} onClick={importToPack}>
+            <span className="sync-ic">⬇️</span>
+            <span><b>In Packliste</b><small>{toPack.length?`${toPack.length} fehlen dort`:'alles drin ✓'}</small></span>
+          </button>
+          <button className="sync-btn" disabled={busy} onClick={saveFromPack}>
+            <span className="sync-ic">⬆️</span>
+            <span><b>Aus Packliste</b><small>{fromPack.length?`${fromPack.length} neu dort`:'nichts Neues'}</small></span>
+          </button>
         </div>
-      ))}
+
+        <div className="card" style={{padding:10,background:'var(--surface2)',boxShadow:'none'}}>
+          <div className="addbar-opts">
+            <select className="opt" style={{background:'var(--surface)'}} value={cat} onChange={async e=>{ if(e.target.value==='__new'){ const n=await newCategory(); if(n) setCat(n); } else setCat(e.target.value); }}>
+              {cats.map(c=><option key={c} value={c}>{catIcon(c)} {c}</option>)}
+              <option value="__new">＋ Neue Kategorie…</option>
+            </select>
+            <QtyStepper small value={qty} onChange={setQty} />
+            <button className={`opt ${imp?'on':''}`} style={imp?{}:{background:'var(--surface)'}} onClick={()=>setImp(!imp)}>⭐ Wichtig</button>
+          </div>
+          <div className="quick-add" style={{background:'var(--surface)'}}>
+            <input className="quick-add-input" value={input} onChange={e=>setInput(e.target.value)} placeholder="Eintrag oder Liste einfügen…"
+              onKeyDown={e=>e.key==='Enter'&&add()} onPaste={e=>{ const t=e.clipboardData.getData('text'); if(t.includes('\n')){ e.preventDefault(); add(t); } }} />
+            <button className="quick-add-btn" onClick={()=>add()} aria-label="Hinzufügen">＋</button>
+          </div>
+        </div>
+
+        {loading&&<div className="empty">Lädt…</div>}
+        {!loading&&!items.length&&<div className="empty" style={{padding:'20px 10px'}}><div className="empty-icon">📝</div>Noch leer. Tippe oben Einträge ein, füge eine Liste ein oder übernimm sie mit ⬆️ aus der Packliste.</div>}
+        {groups.map(([c,list])=>(
+          <div key={c}>
+            <div className="section-label"><span>{catIcon(c)} {c}</span><small>{list.length}</small></div>
+            <div className="group" style={{boxShadow:'none',border:'1px solid var(--border)'}}>
+              {list.map(i=> editId===i.id ? (
+                <div key={i.id} className="std-edit">
+                  <input className="input" value={form.label} onChange={e=>setForm(f=>({...f,label:e.target.value}))} onKeyDown={e=>e.key==='Enter'&&saveEdit()} autoFocus />
+                  <div className="form-label" style={{marginTop:10}}>Kategorie</div>
+                  <div className="cat-chips">
+                    {cats.map(c2=><button key={c2} className={`opt ${form.category===c2?'on blue':''}`} onClick={()=>setForm(f=>({...f,category:c2}))}>{catIcon(c2)} {c2}</button>)}
+                    <button className="opt" onClick={async()=>{ const n=await newCategory(); if(n) setForm(f=>({...f,category:n})); }}>＋ Neu</button>
+                  </div>
+                  <div style={{display:'flex',alignItems:'center',gap:10,marginTop:12,flexWrap:'wrap'}}>
+                    <QtyStepper value={form.qty} onChange={v=>setForm(f=>({...f,qty:v}))} />
+                    <button className={`opt ${form.important?'on':''}`} style={{padding:'10px 14px'}} onClick={()=>setForm(f=>({...f,important:!f.important}))}>⭐ Wichtig</button>
+                  </div>
+                  <div className="modal-actions" style={{marginTop:12}}>
+                    <button className="btn danger-soft" style={{flex:'0 0 auto'}} onClick={()=>del(i)}>Löschen</button>
+                    <button className="btn secondary" onClick={()=>setEditId(null)}>Abbrechen</button>
+                    <button className="btn" onClick={saveEdit}>Fertig</button>
+                  </div>
+                </div>
+              ) : (
+                <div key={i.id} className={`item-row ${i.important?'important':''}`} onClick={()=>startEdit(i)} style={{cursor:'pointer'}}>
+                  <div className="item-label">{i.label}</div>
+                  {(i.qty||1)>1&&<span className="qty">× {i.qty}</span>}
+                  {i.important&&<span className="star">★</span>}
+                  {inPack.has(lc(i.label))&&<span className="item-sub" title="Schon in der Packliste">✓</span>}
+                  <span className="ghost-btn" style={{fontSize:13}}>✏️</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        ))}
+        <button className="btn full secondary" style={{marginTop:16}} onClick={onClose}>Fertig</button>
+      </div>
     </div>
   );
 }
@@ -1421,7 +1570,6 @@ function App() {
   const [categories, setCategories]   = useState(DEFAULT_CATS);
   const [qaCategory, setQaCategory]   = useState('Sonstiges');
   const [newCatName, setNewCatName]   = useState('');
-  const [bulkText, setBulkText]       = useState('');
   const [editItem, setEditItem]       = useState(null);
   const [editItemForm, setEIF]        = useState({});
   const [logEntries, setLogEntries]   = useState([]);
@@ -1442,6 +1590,7 @@ function App() {
   const [qaLabel, setQaLabel] = useState('');
   const [qaImp, setQaImp]     = useState(false);
   const [qaAll, setQaAll]     = useState(false);
+  const [qaQty, setQaQty]     = useState(1);
   const qaRef = useRef(null);
 
   const [ntText, setNtText] = useState('');
@@ -1534,50 +1683,39 @@ function App() {
   const leaveTrip = () => { setTrip(null); setPack([]); setTodos([]); setClaimedPerson(null); setAP(null); setPinUnlocked({}); localStorage.removeItem(LS_LAST); closeSheet(); };
 
   // ── Packen ──
-  const addPackItem = async () => {
-    const label = qaLabel.trim();
-    if (!label) return;
+  const addPackItem = async (text) => {
+    const entries = splitEntries(text ?? qaLabel);
+    if (!entries.length) return;
+    if (entries.length===1 && entries[0].qty===1) entries[0].qty = qaQty;
     const targets = qaAll ? trip.persons : [activePerson];
-    const rows = targets
-      .filter(p=>!packItems.some(i=>i.person===p&&i.label.toLowerCase()===label.toLowerCase()))
-      .map(p=>({trip_id:trip.id,person:p,label,important:qaImp,checked:false,category:qaCategory,qty:1}));
-    if (!rows.length) { toast('Steht schon auf der Liste.'); return; }
-    setQaLabel('');
+    const rows = [];
+    for (const p of targets) {
+      const have = new Set(packItems.filter(i=>i.person===p).map(i=>i.label.toLowerCase()));
+      for (const e of entries) {
+        if (have.has(e.label.toLowerCase())) continue;
+        have.add(e.label.toLowerCase());
+        rows.push({trip_id:trip.id,person:p,label:e.label,important:qaImp,checked:false,category:qaCategory,qty:e.qty});
+      }
+    }
+    if (!rows.length) { toast(entries.length>1?'Steht alles schon auf der Liste.':'Steht schon auf der Liste.'); return; }
+    const prevLabel = qaLabel;
+    setQaLabel(''); setQaQty(1);
     const { error } = await sb.from('pack_items').insert(rows);
-    if (error) { toast('Fehler: '+error.message); setQaLabel(label); return; }
-    logActivity(trip.id, me, 'pack_add', label + (qaAll?' (für alle)':''));
-    if (qaAll) { toast(`Für ${rows.length} Personen hinzugefügt`); setQaAll(false); }
+    if (error) { toast('Fehler: '+error.message); setQaLabel(prevLabel); return; }
+    logActivity(trip.id, me, 'pack_add', entries.map(e=>e.label).join(', ').slice(0,120) + (qaAll?' (für alle)':''));
+    if (qaAll) { toast(`Für ${targets.length} Personen hinzugefügt`); setQaAll(false); }
+    else if (entries.length>1) toast(`${rows.length} Einträge hinzugefügt`);
+    if (entries.length>1) loadData(trip.id);
     qaRef.current&&qaRef.current.focus();
   };
 
-  const bulkImport = async () => {
-    if (!bulkText.trim()) return;
-    const lines = bulkText.split('\n')
-      .map(l => l.replace(/^[\s\-•*✓✗☐☑️🔲✅\d]+[.)\s]*/u,'').trim())
-      .filter(l => l.length > 0 && l.length < 100);
-    if (!lines.length) { toast('Keine Items erkannt.'); return; }
-    const existing = new Set(packItems.filter(i=>i.person===activePerson).map(i=>i.label.toLowerCase()));
-    const toAdd = [...new Set(lines)].filter(l => !existing.has(l.toLowerCase()));
-    if (!toAdd.length) { toast('Alle Items sind schon in der Liste.'); return; }
-    const items = toAdd.map(label => ({ trip_id: trip.id, person: activePerson, label, category: qaCategory, important: false, checked: false, qty:1 }));
-    const { error } = await sb.from('pack_items').insert(items);
+  const addCategories = async (names) => {
+    const fresh = names.map(n=>n.trim()).filter(n=>n && !categories.includes(n));
+    if (!fresh.length) return;
+    const newCats = [...new Set([...(trip.custom_categories||[]), ...fresh])];
+    const { data, error } = await sb.from('trips').update({custom_categories:newCats}).eq('id',trip.id).select().single();
     if (error) { toast('Fehler: '+error.message); return; }
-    loadData(trip.id);
-    setBulkText(''); closeSheet();
-    toast(`${toAdd.length} Items hinzugefügt${lines.length-toAdd.length>0?` · ${lines.length-toAdd.length} Duplikate übersprungen`:''}`);
-  };
-
-  const importMaster = async () => {
-    const { data:master } = await sb.from('master_items').select('*').eq('profile_id',profile.id).eq('person',activePerson);
-    if (!master||!master.length) { toast(`Standardliste von ${activePerson===me?'dir':activePerson} ist noch leer.`); setSheet('master'); return; }
-    const exL = new Set(packItems.filter(i=>i.person===activePerson).map(i=>i.label.toLowerCase()));
-    const ins = master.filter(i=>!exL.has(i.label.toLowerCase())).map(i=>({trip_id:trip.id,person:activePerson,label:i.label,important:i.important,category:i.category||'Sonstiges',checked:false,qty:1}));
-    closeSheet();
-    if (!ins.length) { toast('Alles aus deiner Standardliste ist schon drin.'); return; }
-    const { error } = await sb.from('pack_items').insert(ins);
-    if (error) { toast('Fehler: '+error.message); return; }
-    loadData(trip.id);
-    toast(`${ins.length} ${ins.length===1?'Item':'Items'} aus ${activePerson===me?'deiner Standardliste':`${activePerson}s Standardliste`} übernommen`);
+    setTrip(data);
   };
 
   const saveToMaster = async (items) => {
@@ -1590,11 +1728,11 @@ function App() {
       const k = i.label.toLowerCase();
       if (known.has(k)) continue;
       known.add(k);
-      ins.push({person,label:i.label,important:!!i.important,category:i.category||'Sonstiges',profile_id:profile.id});
+      ins.push({person,label:i.label,qty:i.qty||1,important:!!i.important,category:i.category||'Sonstiges',profile_id:profile.id});
     }
     const who = person===me ? 'deiner Standardliste' : `${person}s Standardliste`;
     if (!ins.length) { toast(items.length===1?`Steht schon in ${who}.`:`Alles steht schon in ${who}.`); return; }
-    const { error } = await sb.from('master_items').insert(ins);
+    const { error } = await masterInsert(ins);
     if (error) { toast('Fehler: '+error.message); return; }
     toast(ins.length===1&&items.length===1?`„${ins[0].label}“ zu ${who} hinzugefügt`:`${ins.length} neue ${ins.length===1?'Item':'Items'} in ${who} gespeichert`);
   };
@@ -1818,11 +1956,8 @@ function App() {
             <button className="chip plus" onClick={()=>setSheet('persons')} title="Person hinzufügen">＋</button>
           </div>
           {!locked&&(
-            <div className="addbar-opts" style={{padding:'0 2px 12px'}}>
-              <button className="opt" onClick={importMaster}>⭐ Standardliste übernehmen</button>
-              <button className="opt" onClick={()=>saveToMaster(myItems)}>💾 In Standardliste speichern</button>
-              <button className="opt" onClick={()=>setSheet('bulk')}>📋 Liste einfügen</button>
-              <button className="opt" onClick={()=>setSheet('master')}>✏️ Standardliste</button>
+            <div style={{marginBottom:12}}>
+              <button className="opt" style={{padding:'9px 14px',fontSize:13}} onClick={()=>setSheet('master')}>⭐ Standardliste {activePerson===me?'':`von ${activePerson}`}</button>
             </div>
           )}
           {showSearch&&(
@@ -1856,7 +1991,8 @@ function App() {
             <div className="empty">
               <div className="empty-icon">🧳</div>
               {activePerson===me?'Deine Packliste ist noch leer.':`Noch nichts für ${activePerson}.`}
-              <div style={{fontSize:13,fontWeight:600,marginTop:4}}>Tippe unten etwas ein oder importiere eine Liste.</div>
+              <div style={{fontSize:13,fontWeight:600,marginTop:4}}>Tippe unten etwas ein, füge eine Liste ein oder hol dir die Standardliste.</div>
+              <button className="btn sm" style={{marginTop:14}} onClick={()=>setSheet('master')}>⭐ Standardliste öffnen</button>
             </div>
           )}
 
@@ -1890,14 +2026,16 @@ function App() {
               <select className="opt" value={qaCategory} onChange={e=>setQaCategory(e.target.value)}>
                 {categories.map(cat=><option key={cat} value={cat}>{catIcon(cat)} {cat}</option>)}
               </select>
+              <QtyStepper small value={qaQty} onChange={setQaQty} />
               <button className={`opt ${qaImp?'on':''}`} onClick={()=>setQaImp(!qaImp)}>⭐ Wichtig</button>
               {trip.persons.length>1&&<button className={`opt blue ${qaAll?'on':''}`} onClick={()=>setQaAll(!qaAll)}>👥 Für alle</button>}
             </div>
             <div className="quick-add">
               <input ref={qaRef} className="quick-add-input" value={qaLabel} onChange={e=>setQaLabel(e.target.value)}
-                placeholder={qaAll?'Für alle hinzufügen…':activePerson===me?'Item hinzufügen…':`Für ${activePerson} hinzufügen…`}
-                onKeyDown={e=>e.key==='Enter'&&addPackItem()} enterKeyHint="done" />
-              <button className="quick-add-btn" onClick={addPackItem} aria-label="Hinzufügen">＋</button>
+                placeholder={qaAll?'Für alle hinzufügen…':activePerson===me?'Eintrag, z. B. 3x Socken…':`Für ${activePerson} hinzufügen…`}
+                onKeyDown={e=>e.key==='Enter'&&addPackItem()} enterKeyHint="done"
+                onPaste={e=>{ const t=e.clipboardData.getData('text'); if(t.includes('\n')){ e.preventDefault(); addPackItem(t); } }} />
+              <button className="quick-add-btn" onClick={()=>addPackItem()} aria-label="Hinzufügen">＋</button>
             </div>
           </div>
         )}
@@ -2020,10 +2158,7 @@ function App() {
         <div className="modal-overlay" onClick={e=>e.target===e.currentTarget&&closeSheet()}>
           <div className="modal">
             <div className="modal-title" style={{marginBottom:10}}>Packliste {activePerson===me?'':`· ${activePerson}`}</div>
-            <button className="menu-item" onClick={importMaster}><span className="mi">⭐</span><div>Standardliste übernehmen<small>{activePerson===me?'Deine':`${activePerson}s`} Dauerbrenner mit einem Tipp</small></div></button>
-            <button className="menu-item" onClick={()=>{saveToMaster(myItems);closeSheet();}}><span className="mi">💾</span><div>In Standardliste speichern<small>Neue Items dieser Packliste für künftige Reisen merken</small></div></button>
-            <button className="menu-item" onClick={()=>setSheet('master')}><span className="mi">📝</span><div>Standardliste bearbeiten<small>Je Person, gilt für alle Reisen</small></div></button>
-            <button className="menu-item" onClick={()=>setSheet('bulk')}><span className="mi">📋</span><div>Liste einfügen<small>Aus Notizen-App reinkopieren</small></div></button>
+            <button className="menu-item" onClick={()=>setSheet('master')}><span className="mi">⭐</span><div>Standardliste<small>Übernehmen, ergänzen, Kategorien & Mengen</small></div></button>
             <button className="menu-item" onClick={()=>setSheet('addCat')}><span className="mi">🏷️</span><div>Kategorie hinzufügen</div></button>
             {activePerson===me&&claimedPerson&&<button className="menu-item" onClick={()=>setSheet('setPin')}><span className="mi">🔒</span><div>PIN für meine Liste<small>Sichtsperre für Mitreisende</small></div></button>}
             <button className="menu-item" onClick={()=>{setShowDone(!showDone);closeSheet();}}><span className="mi">✓</span><div>Gepackte {showDone?'ausblenden':'anzeigen'}</div></button>
@@ -2031,20 +2166,9 @@ function App() {
         </div>
       )}
 
-      {sheet==='master'&&(
-        <div className="modal-overlay" onClick={e=>e.target===e.currentTarget&&closeSheet()}>
-          <div className="modal">
-            <div className="modal-title" style={{marginBottom:12}}>⭐ Standardliste</div>
-            <div className="chips">
-              {trip.persons.map(p=>(
-                <button key={p} className={`chip ${activePerson===p?'on':''}`} onClick={()=>setAP(p)}><Avatar name={p} size={26}/>{p===me?'Ich':p}</button>
-              ))}
-            </div>
-            <MasterlistInline key={activePerson} person={activePerson} tripId={trip.id} profileId={profile.id} />
-            <button className="btn full secondary" style={{marginTop:14}} onClick={()=>{closeSheet();loadData(trip.id);}}>Fertig</button>
-          </div>
-        </div>
-      )}
+      {sheet==='master'&&<StandardListSheet trip={trip} person={activePerson} persons={trip.persons} me={me} profile={profile}
+        categories={categories} packItems={packItems} onSelectPerson={setAP} onAddCategory={addCategories}
+        onPackChanged={()=>loadData(trip.id)} onClose={()=>{closeSheet();loadData(trip.id);}} />}
 
       {sheet==='addTodo'&&(
         <div className="modal-overlay" onClick={e=>e.target===e.currentTarget&&closeSheet()}>
@@ -2130,23 +2254,6 @@ function App() {
               );
             })}
             <button className="btn full secondary" style={{marginTop:14}} onClick={closeSheet}>Schließen</button>
-          </div>
-        </div>
-      )}
-
-      {sheet==='bulk'&&(
-        <div className="modal-overlay" onClick={e=>e.target===e.currentTarget&&(closeSheet(),setBulkText(''))}>
-          <div className="modal">
-            <div className="modal-title">📋 Liste einfügen</div>
-            <div className="modal-sub">Jede Zeile wird ein Item für {activePerson===me?'dich':activePerson}. Spiegelstriche, Nummern und Häkchen werden entfernt.</div>
-            <div className="form-row"><label className="form-label">Kategorie</label>
-              <select className="select" value={qaCategory} onChange={e=>setQaCategory(e.target.value)}>{categories.map(cat=><option key={cat} value={cat}>{catIcon(cat)} {cat}</option>)}</select></div>
-            <textarea className="notes-area" style={{minHeight:170}} value={bulkText} onChange={e=>setBulkText(e.target.value)} placeholder={"Reisepass\nLadekabel\nSonnencreme\n..."} autoFocus />
-            {bulkText&&<div className="item-sub" style={{margin:'6px 4px 0'}}>{bulkText.split('\n').filter(l=>l.trim()).length} Zeilen erkannt</div>}
-            <div className="modal-actions">
-              <button className="btn secondary" onClick={()=>{closeSheet();setBulkText('');}}>Abbrechen</button>
-              <button className="btn" onClick={bulkImport}>Importieren</button>
-            </div>
           </div>
         </div>
       )}
