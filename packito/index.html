@@ -280,6 +280,17 @@
     .version-footer{text-align:center;padding:8px;font-size:11px;color:var(--muted);opacity:.6;}
     /* Toast */
     .toast-host{position:fixed;left:0;right:0;top:calc(env(safe-area-inset-top) + 12px);display:flex;flex-direction:column;align-items:center;gap:8px;z-index:200;pointer-events:none;padding:0 16px;}
+    /* Abhak-Animation */
+    @keyframes checkPop{0%{transform:scale(1)}40%{transform:scale(1.28)}70%{transform:scale(.92)}100%{transform:scale(1)}}
+    @keyframes tickIn{0%{transform:scale(0) rotate(-30deg);opacity:0}60%{transform:scale(1.25) rotate(0)}100%{transform:scale(1);opacity:1}}
+    @keyframes rowLeave{0%{background-color:var(--surface)}25%{background-color:color-mix(in srgb,var(--green) 14%,var(--surface))}60%{opacity:1;transform:none;max-height:90px}100%{opacity:0;transform:translateX(14px);max-height:0;padding-top:0;padding-bottom:0;border-bottom-width:0}}
+    .checking{overflow:hidden;animation:rowLeave .45s cubic-bezier(.4,0,.2,1) forwards;pointer-events:none;}
+    .checking .item-check{background:var(--green);border-color:var(--green);animation:checkPop .35s ease;}
+    .checking .item-check .tick{display:inline-block;animation:tickIn .25s ease-out both;}
+    .checking .item-label{color:var(--muted);transition:color .2s;}
+    @media (prefers-reduced-motion: reduce){.checking,.checking .item-check,.checking .item-check .tick{animation:none;}}
+    .toast.quiet{background:rgba(20,48,45,.82);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);font-size:13px;font-weight:700;padding:6px 6px 6px 14px;gap:10px;box-shadow:0 4px 14px rgba(0,0,0,.15);}
+    .toast.quiet button{padding:4px 10px;font-size:12px;}
     .toast{background:#14302d;color:#fff;border-radius:99px;padding:11px 12px 11px 18px;font-weight:800;font-size:14px;display:flex;align-items:center;gap:12px;box-shadow:var(--shadow-lg);pointer-events:auto;animation:toastIn .2s ease;max-width:440px;}
     .toast button{background:rgba(255,255,255,.16);border:none;color:#7fe0d6;font-weight:900;border-radius:99px;padding:6px 12px;cursor:pointer;font-size:13px;}
     @keyframes toastIn{from{transform:translateY(-20px);opacity:0}to{transform:none;opacity:1}}
@@ -308,8 +319,8 @@ function ToastHost() {
   useEffect(()=>{
     const h = e => {
       const id = Math.random();
-      setItems(prev=>[...prev.slice(-2), {id, ...e.detail}]);
-      setTimeout(()=>setItems(prev=>prev.filter(t=>t.id!==id)), e.detail.action?5000:2600);
+      setItems(prev=>[...(e.detail.quiet?prev.filter(t=>!t.quiet):prev).slice(-2), {id, ...e.detail}]);
+      setTimeout(()=>setItems(prev=>prev.filter(t=>t.id!==id)), e.detail.duration || (e.detail.action?5000:2600));
     };
     window.addEventListener('packito-toast', h);
     return ()=>window.removeEventListener('packito-toast', h);
@@ -317,7 +328,7 @@ function ToastHost() {
   return (
     <div className="toast-host">
       {items.map(t=>(
-        <div key={t.id} className="toast">
+        <div key={t.id} className={`toast ${t.quiet?'quiet':''}`}>
           <span>{t.msg}</span>
           {t.action&&<button onClick={()=>{t.action.run();setItems(prev=>prev.filter(x=>x.id!==t.id));}}>{t.action.label}</button>}
         </div>
@@ -336,6 +347,10 @@ function keepScroll() {
   requestAnimationFrame(()=>{ restore(); requestAnimationFrame(restore); });
   setTimeout(restore, 120);
 }
+
+const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const CHECK_ANIM_MS = REDUCED_MOTION ? 0 : 430;
+const haptic = () => { try { navigator.vibrate && navigator.vibrate(8); } catch(e) {} };
 
 // ── DATUM (lokal, ohne UTC-Verschiebung) ───────────────────
 const parseDay = s => s ? new Date(String(s).slice(0,10)+'T00:00:00') : null;
@@ -1591,6 +1606,7 @@ function App() {
   const [qaImp, setQaImp]     = useState(false);
   const [qaAll, setQaAll]     = useState(false);
   const [qaQty, setQaQty]     = useState(1);
+  const [leaving, setLeaving] = useState({}); // ids, die gerade abgehakt animiert werden
   const qaRef = useRef(null);
 
   const [ntText, setNtText] = useState('');
@@ -1747,7 +1763,21 @@ function App() {
     if (error) { toast('Fehler: '+error.message); loadData(trip.id); }
   };
 
-  const togglePack = async item => {
+  const markLeaving = (id, on) => setLeaving(l => { const n={...l}; if (on) n[id]=true; else delete n[id]; return n; });
+
+  // Abhaken mit kurzer Animation + dezentem Rückgängig
+  const togglePack = item => {
+    if (item.checked) { setPackChecked(item); return; }
+    if (leaving[item.id]) return;
+    haptic(); markLeaving(item.id, true);
+    setTimeout(()=>{
+      markLeaving(item.id, false);
+      setPackChecked(item);
+      toast(`„${item.label}“ gepackt`, {quiet:true, duration:2500, action:{label:'Rückgängig', run:()=>setPackChecked({...item,checked:true})}});
+    }, CHECK_ANIM_MS);
+  };
+
+  const setPackChecked = async item => {
     const now = new Date().toISOString();
     keepScroll();
     setPack(prev=>prev.map(i=>i.id===item.id?{...i,checked:!item.checked,checked_at:!item.checked?now:null}:i));
@@ -1777,7 +1807,17 @@ function App() {
     logActivity(trip.id, me, 'todo_add', ntText.trim());
     setNtText(''); setNtDue(''); setNtWho(''); setNtPrio('mittel'); closeSheet();
   };
-  const toggleTodo = async item => { setTodos(prev=>prev.map(t=>t.id===item.id?{...t,done:!item.done}:t)); await sb.from('todos').update({done:!item.done}).eq('id',item.id); };
+  const setTodoDone = async item => { keepScroll(); setTodos(prev=>prev.map(t=>t.id===item.id?{...t,done:!item.done}:t)); await sb.from('todos').update({done:!item.done}).eq('id',item.id); };
+  const toggleTodo = item => {
+    if (item.done) { setTodoDone(item); return; }
+    if (leaving[item.id]) return;
+    haptic(); markLeaving(item.id, true);
+    setTimeout(()=>{
+      markLeaving(item.id, false);
+      setTodoDone(item);
+      toast('To-do erledigt', {quiet:true, duration:2500, action:{label:'Rückgängig', run:()=>setTodoDone({...item,done:true})}});
+    }, CHECK_ANIM_MS);
+  };
   const deleteTodo = async id => {
     const td = todos.find(t=>t.id===id);
     if (!td) return;
@@ -1862,8 +1902,8 @@ function App() {
     : {big:'🏁', txt:'Reise vorbei – willkommen zurück!'};
 
   const itemRow = (item, showCat) => (
-    <div key={item.id} className={`item-row ${item.checked?'done-row':''} ${item.important&&!item.checked?'important':''}`} style={item.color?{background:`linear-gradient(90deg, ${item.color}88, ${item.color}33)`}:{}}>
-      <button className={`item-check ${item.checked?'checked':''}`} onClick={()=>togglePack(item)} aria-label="Abhaken">{item.checked&&'✓'}</button>
+    <div key={item.id} className={`item-row ${item.checked?'done-row':''} ${item.important&&!item.checked?'important':''} ${leaving[item.id]?'checking':''}`} style={item.color?{background:`linear-gradient(90deg, ${item.color}88, ${item.color}33)`}:{}}>
+      <button className={`item-check ${item.checked?'checked':''}`} onClick={()=>togglePack(item)} aria-label={item.checked?'Wieder auspacken':'Abhaken'}>{item.checked?'✓':leaving[item.id]?<span className="tick">✓</span>:null}</button>
       <div className="item-label" onClick={()=>openEditItem(item)}>
         {item.label}
         {showCat&&<div className="item-sub">{catIcon(catOf(item))} {catOf(item)}</div>}
@@ -2061,9 +2101,9 @@ function App() {
               {filteredOpenTodos.map(todo=>{
                 const overdue = todo.due_date && todo.due_date < todayStr();
                 return (
-                  <div key={todo.id} style={{borderBottom:'1px solid var(--border)'}}>
-                    <div className="item-row" style={{borderBottom:'none'}}>
-                      <button className="item-check" onClick={()=>toggleTodo(todo)} aria-label="Erledigt"/>
+                  <div key={todo.id} className={leaving[todo.id]?'checking':''} style={{borderBottom:'1px solid var(--border)'}}>
+                    <div className="item-row" style={{borderBottom:'none',background:'transparent'}}>
+                      <button className="item-check" onClick={()=>toggleTodo(todo)} aria-label="Erledigt">{leaving[todo.id]&&<span className="tick">✓</span>}</button>
                       <div className="item-label" onClick={()=>{setEditTodo(todo);setETF({});}}>
                         <div style={{display:'flex',alignItems:'center',gap:7}}><span className={`prio ${PRIO_CLASS[todo.priority]}`}/>{todo.text}</div>
                         {(todo.assignee||todo.due_date)&&<div className="item-sub" style={overdue?{color:'var(--red)'}:{}}>
