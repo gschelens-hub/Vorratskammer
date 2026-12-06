@@ -61,7 +61,7 @@ async function q(promise) {
   if (error) {
     console.error(error);
     // before update-v9.sql the database does not know the status "Schulung" yet
-    if (/status(_pm)?_check/.test(error.message || '')) throw new DbError('„Schulung“ geht erst nach dem Supabase-Update v9 (update-v9.sql).');
+    if (/status(_pm)?_check/.test(error.message || '')) throw new DbError('Dieser Status braucht das neueste Supabase-Update („Schulung“: update-v9.sql, „Urlaub“: update-v10.sql).');
     throw new DbError(error.message || 'Datenbankfehler');
   }
   return data;
@@ -71,15 +71,23 @@ async function q(promise) {
  * Until update-v7.sql has been run, the columns for split days do not exist yet.
  * Whole-day entries are then saved without them; split days get a clear message.
  */
-async function withoutNewColumn(column, row, save) {
-  try {
-    return await save(row);
-  } catch (err) {
-    if (!String(err.message).includes(column)) throw err;
-    if (row[column]) throw new DbError('Geteilte Tage gehen erst nach dem Supabase-Update v7 (update-v7.sql).');
-    const { [column]: _drop, ...rest } = row;
-    return save(rest);
+async function withoutNewColumn(columns, row, save) {
+  const cols = Array.isArray(columns) ? columns : [columns];
+  let current = row;
+  for (let attempt = 0; attempt <= cols.length; attempt++) {
+    try {
+      return await save(current);
+    } catch (err) {
+      const col = cols.find((c) => String(err.message).includes(c) && c in current);
+      if (!col) throw err;
+      if (current[col]) {
+        throw new DbError(col === 'motif' ? 'Urlaubsmotive gehen erst nach dem Supabase-Update v10 (update-v10.sql).' : 'Geteilte Tage gehen erst nach dem Supabase-Update v7 (update-v7.sql).');
+      }
+      const { [col]: _drop, ...rest } = current;
+      current = rest;
+    }
   }
+  return save(current);
 }
 
 const live = {
@@ -117,7 +125,7 @@ const live = {
   },
 
   setOverride: (room, row) =>
-    withoutNewColumn('status_pm', row, (r) =>
+    withoutNewColumn(['status_pm', 'motif'], row, (r) =>
       q(sb().from('z552_overrides').upsert({ ...r, room_id: room, updated_at: new Date().toISOString() }, { onConflict: 'member_id,date' })),
     ),
   clearOverride: (room, memberId, date) =>
@@ -126,7 +134,7 @@ const live = {
   clearGuest: (room, date, desk) => q(sb().from('z552_guests').delete().eq('room_id', room).eq('date', date).eq('desk', desk)),
   savePlan(room, plan) {
     const { id, ...row } = plan;
-    return withoutNewColumn('half', row, (r) =>
+    return withoutNewColumn(['half', 'motif'], row, (r) =>
       id ? q(sb().from('z552_plans').update(r).eq('id', id).eq('room_id', room)) : q(sb().from('z552_plans').insert({ ...r, room_id: room })),
     );
   },

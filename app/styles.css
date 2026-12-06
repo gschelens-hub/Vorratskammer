@@ -2367,3 +2367,79 @@ main {
     animation: none !important;
   }
 }
+
+/* ---------- status "Urlaub": holiday motif on the desk ---------- */
+.desk.vac {
+  background: #5ec8f2;
+  color: #1d2025;
+  padding: 2cqw 2.6cqw;
+  justify-content: flex-start;
+  overflow: visible;
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.5);
+  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.8);
+}
+.desk.vac.vac-dark {
+  color: #fff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+}
+.desk.vac .vac-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 1cqw;
+  z-index: 0;
+}
+.desk.vac > *:not(.vac-art) {
+  position: relative;
+  z-index: 1;
+}
+.desk.vac .desk-note {
+  position: absolute;
+  text-shadow: none;
+}
+.desk.vac.is-me {
+  box-shadow: inset 0 0 0 2px #fff, 0 0 0 2px rgba(0, 0, 0, 0.25);
+}
+.vac-pill {
+  margin-top: 0.6cqw;
+  font-weight: 700;
+  font-size: clamp(10px, 2cqw, 17px);
+  padding: 0.3cqw 1.2cqw;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.88);
+  color: #1d2025;
+  text-shadow: none;
+  white-space: nowrap;
+}
+.vac-plane {
+  animation: vac-fly 6s ease-in-out infinite;
+}
+@keyframes vac-fly {
+  50% {
+    transform: translate(116px, 12px) rotate(-16deg);
+  }
+}
+.motif-pick {
+  margin-top: 6px;
+}
+.motif-pick .seg span {
+  padding: 5px 11px;
+  font-size: 13px;
+}
+.dot[data-s='vacation'],
+.cell[data-s='vacation'] {
+  background: linear-gradient(180deg, #5ec8f2 0 55%, #f4d58d 55% 100%);
+}
+@media (prefers-reduced-motion: reduce) {
+  .vac-plane {
+    animation: none;
+  }
+}
+.desk.vac .desk-src {
+  background: rgba(255, 255, 255, 0.88);
+  color: #1d2025;
+  text-shadow: none;
+  border-radius: 999px;
+  padding: 0 0.8cqw;
+}

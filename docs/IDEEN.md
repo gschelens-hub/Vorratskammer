@@ -45,3 +45,7 @@
 ## Ideen für weitere Szenarien
 
 - Schnee (Winter), Osterhase/Ostereier, Sommer (Sonne, Eis), Halloween (Kürbisse, mehrere Geister), Geburtstag (Girlande, Konfetti) – optional mit automatischem Zeitraum.
+
+## Erledigt (v22, 06.12.2026)
+
+- Status „Urlaub“ (zusätzlich zu „Nicht da“) im Zimmer und in der Planung; Tisch zeigt ein Urlaubsmotiv: Standard, Strand, Ski, Wandern, Städtetrip – braucht `supabase/update-v10.sql`.

@@ -143,10 +143,10 @@ create policy "z552_stoerer_delete" on storage.objects for delete to anon, authe
 -- ===== Zusatz-Status KreditNext (Update v4) =====
 alter table z552_overrides drop constraint if exists z552_overrides_status_check;
 alter table z552_overrides add constraint z552_overrides_status_check
-  check (status in ('office', 'mobile', 'away', 'kreditnext'));
+  check (status in ('office', 'mobile', 'away', 'kreditnext', 'training', 'vacation'));
 alter table z552_plans drop constraint if exists z552_plans_status_check;
 alter table z552_plans add constraint z552_plans_status_check
-  check (status in ('office', 'mobile', 'away', 'kreditnext'));
+  check (status in ('office', 'mobile', 'away', 'kreditnext', 'training', 'vacation'));
 
 -- ===== Hundekörbchen (Update v5) =====
 create table if not exists z552_dogs (
@@ -236,7 +236,7 @@ end $$;
 alter table z552_overrides add column if not exists status_pm text;
 alter table z552_overrides drop constraint if exists z552_overrides_status_pm_check;
 alter table z552_overrides add constraint z552_overrides_status_pm_check
-  check (status_pm in ('office', 'mobile', 'away', 'kreditnext'));
+  check (status_pm in ('office', 'mobile', 'away', 'kreditnext', 'training', 'vacation'));
 
 -- Planung: half = leer (ganzer Tag), 'am' (vormittags) oder 'pm' (nachmittags)
 alter table z552_plans add column if not exists half text;
@@ -263,10 +263,29 @@ create policy "anon_all" on z552_push for all to anon, authenticated using (true
 -- ===== Status Schulung (Update v9) =====
 alter table z552_overrides drop constraint if exists z552_overrides_status_check;
 alter table z552_overrides add constraint z552_overrides_status_check
-  check (status in ('office', 'mobile', 'away', 'kreditnext', 'training'));
+  check (status in ('office', 'mobile', 'away', 'kreditnext', 'training', 'vacation'));
 alter table z552_overrides drop constraint if exists z552_overrides_status_pm_check;
 alter table z552_overrides add constraint z552_overrides_status_pm_check
-  check (status_pm in ('office', 'mobile', 'away', 'kreditnext', 'training'));
+  check (status_pm in ('office', 'mobile', 'away', 'kreditnext', 'training', 'vacation'));
 alter table z552_plans drop constraint if exists z552_plans_status_check;
 alter table z552_plans add constraint z552_plans_status_check
-  check (status in ('office', 'mobile', 'away', 'kreditnext', 'training'));
+  check (status in ('office', 'mobile', 'away', 'kreditnext', 'training', 'vacation'));
+
+-- ===== Status Urlaub mit Motiv (Update v10) =====
+alter table z552_overrides drop constraint if exists z552_overrides_status_check;
+alter table z552_overrides add constraint z552_overrides_status_check
+  check (status in ('office', 'mobile', 'away', 'kreditnext', 'training', 'vacation'));
+alter table z552_overrides drop constraint if exists z552_overrides_status_pm_check;
+alter table z552_overrides add constraint z552_overrides_status_pm_check
+  check (status_pm in ('office', 'mobile', 'away', 'kreditnext', 'training', 'vacation'));
+alter table z552_plans drop constraint if exists z552_plans_status_check;
+alter table z552_plans add constraint z552_plans_status_check
+  check (status in ('office', 'mobile', 'away', 'kreditnext', 'training', 'vacation'));
+
+-- Urlaubsmotiv: leer = Standard, sonst beach / ski / hike / city
+alter table z552_overrides add column if not exists motif text;
+alter table z552_overrides drop constraint if exists z552_overrides_motif_check;
+alter table z552_overrides add constraint z552_overrides_motif_check check (motif in ('beach', 'ski', 'hike', 'city'));
+alter table z552_plans add column if not exists motif text;
+alter table z552_plans drop constraint if exists z552_plans_motif_check;
+alter table z552_plans add constraint z552_plans_motif_check check (motif in ('beach', 'ski', 'hike', 'city'));

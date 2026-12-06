@@ -89,3 +89,10 @@ test('half-day plan beats whole-day plan of the same kind', () => {
   assert.equal(r.status, 'office');
   assert.equal(r.statusPm, 'away');
 });
+
+test('vacation motif comes from the plan and can be changed for one day', () => {
+  const p = [{ id: 'u', member_id: 'marc', kind: 'absence', status: 'vacation', motif: 'ski', start_date: '2026-12-21', end_date: '2026-12-31', created_at: '1' }];
+  assert.equal(resolveDay('marc', '2026-12-22', p, []).motif, 'ski');
+  assert.equal(resolveDay('marc', '2026-12-22', p, [{ member_id: 'marc', date: '2026-12-22', status: 'vacation', motif: 'beach' }]).motif, 'beach');
+  assert.equal(resolveDay('marc', '2026-12-22', p, [{ member_id: 'marc', date: '2026-12-22', status: 'office' }]).status, 'office');
+});

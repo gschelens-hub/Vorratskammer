@@ -136,6 +136,8 @@ export const STATUSES = {
   kreditnext: { label: 'KreditNext', color: '#2fa84f', striped: true },
   // training: the desk turns into a school chalkboard
   training: { label: 'Schulung', color: '#2f5a44' },
+  // vacation: the desk shows a holiday motif (standard, beach, ski, hike, city)
+  vacation: { label: 'Urlaub', color: '#17b3a8' },
 };
 
 // Floor plan of the furniture, in the pixel units of the original drawing (design/buero-552.png).
@@ -226,6 +228,7 @@ export function planned(personId, iso, plans) {
     note: am.note || pm.note,
     source: lead.source,
     plan: lead.plan,
+    motif: (am.status === 'vacation' && am.plan?.motif) || (pm.status === 'vacation' && pm.plan?.motif) || null,
   };
 }
 
@@ -245,6 +248,7 @@ export function resolveDay(personId, iso, plans, overrides) {
       statusPm: pm,
       split: am !== pm,
       note: ov.note ?? base.note,
+      motif: ov.motif || base.motif || null,
       source: 'override',
       overridden: am !== base.status || pm !== base.statusPm,
       base,

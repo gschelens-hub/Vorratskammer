@@ -2,6 +2,7 @@
 import { BASKET, basketSvg, DOGS, dogPreviewSvg } from './dogs.js';
 import { ZITATE } from './zitate.js';
 import { renderScene, SCENES } from './scenes.js';
+import { MOTIFS, motifOf, motifSvg, motifText } from './motifs.js';
 import { db, DbError, isDemo, LS, newMemberId, newRoomCode, setActor } from './data.js';
 import {
   addDays,
@@ -67,7 +68,7 @@ const weekDays = () => [0, 1, 2, 3, 4].map((i) => addDays(state.weekStart, i));
 const dayInfo = (mid, iso) => resolveDay(mid, iso, state.data.plans, state.data.overrides);
 // status colour as style + data attribute (striped statuses get their pattern via CSS)
 const stAttr = (s) => `style="--c:${STATUSES[s].color}" data-s="${s}"`;
-const BASE_STATUSES = ['office', 'mobile', 'away', 'training'];
+const BASE_STATUSES = ['office', 'mobile', 'away', 'vacation', 'training'];
 /** Text for a day, e.g. "Mobil" or "vorm. Büro · nachm. Mobil". */
 const statusText = (info) => (info.split ? `vorm. ${STATUSES[info.status].label} · nachm. ${STATUSES[info.statusPm].label}` : STATUSES[info.status].label);
 /** Colour dot / overview cell for a day; split days are coloured top = morning, bottom = afternoon. */
@@ -81,6 +82,8 @@ const deskLayer = (st) =>
     ? 'repeating-linear-gradient(135deg, color-mix(in srgb, #2fa84f 90%, transparent) 0 2.4cqw, color-mix(in srgb, #d64541 90%, transparent) 2.4cqw 4.8cqw)'
     : st === 'training'
       ? 'radial-gradient(ellipse at 30% 35%, rgba(255,255,255,.07), transparent 55%), linear-gradient(#2f5a44, #2f5a44)'
+      : st === 'vacation'
+        ? 'linear-gradient(#5ec8f2, #f4d58d)'
       : `linear-gradient(color-mix(in srgb, ${STATUSES[st].color} 86%, transparent), color-mix(in srgb, ${STATUSES[st].color} 86%, transparent))`;
 function extraAllowed(mid) {
   const k = state.cfg?.kreditnext;
@@ -308,6 +311,16 @@ function renderRoom() {
           ${note}
         </button>`;
     }
+    if (info.status === 'vacation') {
+      const m = motifOf(info.motif);
+      return `<button class="desk vac${MOTIFS[m].dark ? ' vac-dark' : ''}${isMe}" style="${pos}" data-desk="${desk.id}" data-note-pos="${desk.notePos}"
+          aria-label="${aria}, ${esc(motifText(m))}">
+          ${motifSvg(m, desk.id)}
+          <span class="desk-head"><span class="desk-name">${esc(owner.name)}</span>${src}</span>
+          <span class="vac-pill">${esc(motifText(m))}</span>
+          ${guestTag}${note}
+        </button>`;
+    }
     return `<button class="desk status-${info.status}${guest ? ' has-guest' : ''}${isMe}"
         style="${pos};--c:${st.color}" data-desk="${desk.id}" data-note-pos="${desk.notePos}"
         aria-label="${aria}">
@@ -482,7 +495,7 @@ function renderOverview() {
   }
 
   // nobody in the office (everyone mobile / away / KreditNext, nobody still open) -> a little ghost haunts that day
-  const gone = ['mobile', 'away', 'kreditnext', 'training'];
+  const gone = ['mobile', 'away', 'kreditnext', 'training', 'vacation'];
   const empty = (iso) =>
     people.length > 0 &&
     people.every((p) => {
@@ -530,7 +543,7 @@ const NTH_LABEL = { 1: '1.', 2: '2.', 3: '3.', 4: '4.', '-1': 'letzten' };
 
 const HALF_LABEL = { am: 'vormittags', pm: 'nachmittags' };
 function describePlan(p) {
-  const st = STATUSES[p.status].label + (p.half ? ` (${HALF_LABEL[p.half]})` : '');
+  const st = STATUSES[p.status].label + (p.status === 'vacation' && p.motif ? ` ${MOTIFS[motifOf(p.motif)].icon} ${MOTIFS[motifOf(p.motif)].label}` : '') + (p.half ? ` (${HALF_LABEL[p.half]})` : '');
   if (p.kind === 'absence') return `${formatShort(p.start_date)} – ${formatShort(p.end_date)}${p.end_date.slice(0, 4)} · ${st}`;
   if (p.kind === 'single') return `${WEEKDAYS_SHORT[weekday(p.start_date)]} ${formatShort(p.start_date)}${p.start_date.slice(0, 4)} · ${st}`;
   const rule =
@@ -556,7 +569,7 @@ function renderPlan() {
   const f = editing || {
     member_id: me()?.id,
     kind: 'absence',
-    status: 'away',
+    status: 'vacation',
     note: '',
     start_date: state.today,
     end_date: state.today,
@@ -577,6 +590,7 @@ function renderPlan() {
     </div>
     <div class="grid">
       <label>Status<select name="status" data-cur="${f.status}"></select></label>
+      <label class="p-motif">Urlaubsmotiv<select name="motif">${Object.entries(MOTIFS).map(([k, m]) => opt(k, f.motif || 'standard', `${m.icon} ${m.label}`)).join('')}</select></label>
       <label>Tageszeit<select name="half">${opt('', f.half || '', 'ganzer Tag')}${opt('am', f.half || '', 'nur vormittags')}${opt('pm', f.half || '', 'nur nachmittags')}</select></label>
       <label><span class="lbl-start">Von</span><input type="date" name="start_date" value="${f.start_date}" required></label>
       <label class="k-absence">Bis<input type="date" name="end_date" value="${f.end_date || f.start_date}"></label>
@@ -630,7 +644,7 @@ function syncPlanForm() {
   const sel = form.status;
   const cur = sel.value || sel.dataset.cur || 'away';
   const mid = form.member.value;
-  const list = ['away', 'mobile', 'office', 'training', ...(extraAllowed(mid) ? ['kreditnext'] : [])];
+  const list = ['vacation', 'away', 'mobile', 'office', 'training', ...(extraAllowed(mid) ? ['kreditnext'] : [])];
   sel.innerHTML = list.map((s) => `<option value="${s}"${s === cur ? ' selected' : ''}>${esc(STATUSES[s].label)}</option>`).join('');
   const kind = form.kind.value;
   const repeat = form.repeat.value;
@@ -639,6 +653,7 @@ function syncPlanForm() {
   });
   form.querySelectorAll('.r-weekly').forEach((el) => (el.hidden = kind !== 'recurring' || repeat !== 'weekly'));
   form.querySelectorAll('.r-monthly').forEach((el) => (el.hidden = kind !== 'recurring' || repeat !== 'monthly_nth'));
+  form.querySelector('.p-motif').hidden = form.status.value !== 'vacation';
   $('.lbl-start', form).textContent = kind === 'recurring' ? 'Gilt ab' : kind === 'single' ? 'Datum' : 'Von';
 }
 
@@ -651,6 +666,7 @@ function readPlanForm() {
     status: form.status.value,
     note: form.note.value.trim().slice(0, 60),
     half: form.half.value || null,
+    motif: form.status.value === 'vacation' && form.motif.value !== 'standard' ? form.motif.value : null,
     start_date: form.start_date.value,
     end_date: null,
     repeat: null,
@@ -745,7 +761,8 @@ function openPerson(mid, deskId = null) {
 
   // Changes are collected here and saved together: with "Speichern" or when the sheet is closed in any way.
   // am = morning or whole day, pm = afternoon (only used while the day is split)
-  const pending = { am: ov?.status ?? null, pm: ov?.status_pm ?? null, split: info.split, note: ov?.note ?? '' };
+  const pending = { am: ov?.status ?? null, pm: ov?.status_pm ?? null, split: info.split, note: ov?.note ?? '', motif: ov?.motif ?? null };
+  const vacShown = () => shownAm() === 'vacation' || (pending.split && shownPm() === 'vacation');
   let skipSave = false;
   const shownAm = () => pending.am ?? info.status;
   const shownPm = () => pending.pm ?? (pending.am && !info.split ? pending.am : info.statusPm);
@@ -770,6 +787,12 @@ function openPerson(mid, deskId = null) {
         <div class="status-pick" role="radiogroup" aria-label="Status am Nachmittag">${buttons('pm')}</div>
       </div>
       <button type="button" class="link-btn" data-split-toggle></button>
+      <div class="motif-pick" data-motif-row>
+        <p class="half-head">Urlaubsmotiv</p>
+        <div class="seg">${Object.entries(MOTIFS)
+          .map(([k, m]) => `<label><input type="radio" name="motif" value="${k}"><span>${m.icon} ${m.label}</span></label>`)
+          .join('')}</div>
+      </div>
     </div>
     <form class="note-only" data-note-form>
       <label>Notiz für diesen Tag<input name="note" maxlength="60" value="${esc(ov?.note ?? '')}" placeholder="${esc(base.note || 'z. B. ab 11 Uhr da')}" enterkeyhint="done"></label>
@@ -785,7 +808,13 @@ function openPerson(mid, deskId = null) {
         root.querySelector('[data-pm-wrap]').hidden = !pending.split;
         root.querySelector('[data-am-head]').hidden = !pending.split;
         root.querySelector('[data-split-toggle]').textContent = pending.split ? 'Ganzer Tag gleich' : 'Nachmittags anders …';
+        root.querySelector('[data-motif-row]').hidden = !vacShown();
+        const cur = motifOf(pending.motif ?? info.motif);
+        root.querySelectorAll('[name=motif]').forEach((r) => (r.checked = r.value === cur));
       };
+      root.querySelectorAll('[name=motif]').forEach((r) =>
+        r.addEventListener('change', () => (pending.motif = r.value === 'standard' ? 'standard' : r.value)),
+      );
       root.querySelectorAll('[data-status]').forEach((b) =>
         b.addEventListener('click', () => {
           const s = b.dataset.status;
@@ -833,13 +862,17 @@ function openPerson(mid, deskId = null) {
         // the afternoon is stored only while the day is split and something was chosen
         let pm = pending.split && (pending.pm || pending.am) ? shownPm() : null;
         if (pm && pm === (am ?? info.status)) pm = null;
-        const changed = am !== (ov?.status ?? null) || pm !== (ov?.status_pm ?? null) || note !== (ov?.note ?? '').trim();
+        // motif only while it is a vacation day; "standard" is stored as empty
+        const vac = (am ?? info.status) === 'vacation' || (pm ?? (pending.split ? shownPm() : null)) === 'vacation';
+        const motif = vac && pending.motif && pending.motif !== 'standard' ? pending.motif : null;
+        const motifChanged = vac ? pending.motif !== null && motif !== (ov?.motif ?? null) : (ov?.motif ?? null) !== null;
+        const changed = am !== (ov?.status ?? null) || pm !== (ov?.status_pm ?? null) || note !== (ov?.note ?? '').trim() || motifChanged;
         if (!changed) return;
-        if (!am && !pm && !note) {
+        if (!am && !pm && !note && !motif) {
           if (ov) mutate(() => db.clearOverride(room(), mid, iso), 'Gespeichert');
           return;
         }
-        mutate(() => db.setOverride(room(), { member_id: mid, date: iso, status: am, status_pm: pm, note: note || null }), 'Gespeichert');
+        mutate(() => db.setOverride(room(), { member_id: mid, date: iso, status: am, status_pm: pm, note: note || null, motif }), 'Gespeichert');
       };
     },
   );
@@ -2220,7 +2253,7 @@ function bind() {
   });
 
   $('#plan-form').addEventListener('change', (e) => {
-    if (['kind', 'repeat', 'member'].includes(e.target.name)) syncPlanForm();
+    if (['kind', 'repeat', 'member', 'status'].includes(e.target.name)) syncPlanForm();
     const form = $('#plan-form');
     if (e.target.name === 'start_date' && form.end_date.value < e.target.value) form.end_date.value = e.target.value;
   });
@@ -2232,7 +2265,7 @@ function bind() {
     if (plan.kind === 'recurring' && plan.end_date && plan.end_date < plan.start_date) return toast('Das Enddatum liegt vor dem Start.');
     const wasEdit = Boolean(state.editPlanId);
     state.editPlanId = null;
-    const isVacation = !wasEdit && plan.kind === 'absence' && plan.status === 'away';
+    const isVacation = !wasEdit && plan.kind === 'absence' && (plan.status === 'vacation' || plan.status === 'away');
     mutate(() => db.savePlan(room(), plan), wasEdit ? 'Gespeichert' : 'Eingetragen').then((ok) => {
       if (ok && isVacation && state.cfg.vac.on) showStoerer(state.cfg.vac, true);
     });
