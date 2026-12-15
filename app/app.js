@@ -182,10 +182,12 @@ function renderQuote() {
   el.hidden = !show;
   if (!show) return;
   const single = z.lines.length === 1;
+  const saying = single && !z.lines[0].who; // own sayings: no quotation marks, no source
   // stage directions like "(whispers)" are shown in italics and kept outside the quotation marks
   const dir = (t) => esc(t).replace(/\(([^)]+)\)/g, '<em class="quote-dir">($1)</em>');
   const body = z.lines
     .map((l) => {
+      if (saying) return `<p class="quote-text saying">${esc(l.text)}</p>`;
       if (!single) return `<p class="quote-text"><strong>${esc(l.who.split(' ')[0])}:</strong> ${dir(l.text)}</p>`;
       const m = l.text.match(/^\(([^)]+)\)\s*(.*)$/s);
       const lead = m ? `<em class="quote-dir">(${esc(m[1])})</em> ` : '';
@@ -194,8 +196,9 @@ function renderQuote() {
     })
     .join('');
   const who = single ? z.lines[0].who : [...new Set(z.lines.map((l) => l.who))].join(' & ');
-  el.innerHTML = `<div class="quote-body">${body}<p class="quote-src"><em>${esc(who)} – ${esc(z.source)}</em></p></div>
-    <button type="button" class="quote-x" aria-label="Zitat für heute schließen">✕</button>`;
+  const src = saying ? '' : `<p class="quote-src"><em>${esc(who)} – ${esc(z.source)}</em></p>`;
+  el.innerHTML = `<div class="quote-body">${body}${src}</div>
+    <button type="button" class="quote-x" aria-label="Spruch für heute schließen">✕</button>`;
   el.querySelector('.quote-x').addEventListener('click', () => {
     LS.set('552.quoteClosed', t);
     el.classList.add('closing');
@@ -761,7 +764,10 @@ function openPerson(mid, deskId = null) {
 
   // Changes are collected here and saved together: with "Speichern" or when the sheet is closed in any way.
   // am = morning or whole day, pm = afternoon (only used while the day is split)
-  const pending = { am: ov?.status ?? null, pm: ov?.status_pm ?? null, split: info.split, note: ov?.note ?? '', motif: ov?.motif ?? null };
+  // the note shown is the one that applies today: the day's own note, otherwise the one from the planning
+  const noteFromPlan = (ov?.note ?? null) === null && Boolean(base.plan) && Boolean(base.note) && (base.source === 'plan' || base.source === 'turnus');
+  const shownNote = ov?.note ?? base.note ?? '';
+  const pending = { am: ov?.status ?? null, pm: ov?.status_pm ?? null, split: info.split, note: shownNote, motif: ov?.motif ?? null };
   const vacShown = () => shownAm() === 'vacation' || (pending.split && shownPm() === 'vacation');
   let skipSave = false;
   const shownAm = () => pending.am ?? info.status;
@@ -795,7 +801,7 @@ function openPerson(mid, deskId = null) {
       </div>
     </div>
     <form class="note-only" data-note-form>
-      <label>Notiz für diesen Tag<input name="note" maxlength="60" value="${esc(ov?.note ?? '')}" placeholder="${esc(base.note || 'z. B. ab 11 Uhr da')}" enterkeyhint="done"></label>
+      <label>Notiz${noteFromPlan ? ' <span class="muted small">(aus der Planung)</span>' : ' für diesen Tag'}<input name="note" maxlength="60" value="${esc(shownNote)}" placeholder="z. B. ab 11 Uhr da" enterkeyhint="done"></label>
     </form>
     <p class="base-info">${baseText}${ov ? ' · <strong>für diesen Tag geändert</strong>' : ''}</p>
     ${ov ? '<button type="button" class="btn ghost small" data-reset>Auf Planung zurücksetzen</button>' : ''}
@@ -857,7 +863,22 @@ function openPerson(mid, deskId = null) {
 
       state.onSheetClose = () => {
         if (skipSave) return;
-        const note = pending.note.trim().slice(0, 60);
+        const typed = pending.note.trim().slice(0, 60);
+        const noteChanged = typed !== String(shownNote).trim();
+        // a note that came from the planning: ask whether the change is for today or for the whole entry
+        if (noteChanged && noteFromPlan) {
+          askNoteScope(base.plan, iso, (scope) => saveDay(scope === 'day' ? typed : scope === 'series' ? null : undefined, scope === 'series' ? typed : undefined));
+          return;
+        }
+        saveDay(noteChanged ? typed : undefined);
+      };
+      // note: undefined = keep the day's note as it is, null = none for the day, '' = explicitly empty for the day
+      const saveDay = (dayNote, seriesNote) => {
+        const keep = ov?.note ?? null;
+        const note = dayNote === undefined ? keep : dayNote;
+        if (seriesNote !== undefined) {
+          mutate(() => db.savePlan(room(), { ...base.plan, note: seriesNote }), 'Notiz für den ganzen Eintrag geändert');
+        }
         const am = pending.am;
         // the afternoon is stored only while the day is split and something was chosen
         let pm = pending.split && (pending.pm || pending.am) ? shownPm() : null;
@@ -866,13 +887,41 @@ function openPerson(mid, deskId = null) {
         const vac = (am ?? info.status) === 'vacation' || (pm ?? (pending.split ? shownPm() : null)) === 'vacation';
         const motif = vac && pending.motif && pending.motif !== 'standard' ? pending.motif : null;
         const motifChanged = vac ? pending.motif !== null && motif !== (ov?.motif ?? null) : (ov?.motif ?? null) !== null;
-        const changed = am !== (ov?.status ?? null) || pm !== (ov?.status_pm ?? null) || note !== (ov?.note ?? '').trim() || motifChanged;
+        const changed = am !== (ov?.status ?? null) || pm !== (ov?.status_pm ?? null) || note !== keep || motifChanged;
         if (!changed) return;
-        if (!am && !pm && !note && !motif) {
+        if (!am && !pm && note === null && !motif) {
           if (ov) mutate(() => db.clearOverride(room(), mid, iso), 'Gespeichert');
           return;
         }
-        mutate(() => db.setOverride(room(), { member_id: mid, date: iso, status: am, status_pm: pm, note: note || null, motif }), 'Gespeichert');
+        // '' is kept on purpose: it hides a planned note on just this day
+        mutate(() => db.setOverride(room(), { member_id: mid, date: iso, status: am, status_pm: pm, note, motif }), 'Gespeichert');
+      };
+    },
+  );
+}
+
+/** Asks whether a changed planned note applies to this day only or to the whole planning entry. */
+function askNoteScope(plan, iso, done) {
+  let answered = false;
+  openSheet(
+    `<header class="sheet-head"><h2>Notiz aus der Planung</h2>
+      <p>Die Notiz gehört zum Eintrag <strong>${esc(KIND_LABEL[plan.kind] || 'Planung')}</strong> (${esc(describePlan(plan))}). Wofür soll die Änderung gelten?</p></header>
+     <div class="stack">
+       <button type="button" class="btn primary wide-btn" data-scope="day">Nur für ${WEEKDAYS_LONG[weekday(iso)]}, ${formatShort(iso)}</button>
+       <button type="button" class="btn wide-btn" data-scope="series">Für den ganzen Eintrag${plan.kind === 'recurring' ? ' (alle Termine)' : ''}</button>
+       <button type="button" class="btn ghost" data-scope="cancel">Notiz nicht ändern</button>
+     </div>`,
+    (root) => {
+      root.querySelectorAll('[data-scope]').forEach((b) =>
+        b.addEventListener('click', () => {
+          answered = true;
+          closeSheet();
+          done(b.dataset.scope);
+        }),
+      );
+      // closing the question without an answer keeps the note, but still saves other changes
+      state.onSheetClose = () => {
+        if (!answered) done('cancel');
       };
     },
   );
@@ -1295,16 +1344,19 @@ const imgPreview = (src) => src || 'icon-512.png';
 function devQuoteHtml() {
   const z = quoteOfDay(state.today);
   const hiddenCount = (state.cfg.quotes?.hidden || []).length;
-  const text = z ? z.lines.map((l) => (z.lines.length > 1 ? `${l.who.split(' ')[0]}: ` : '') + l.text).join(' / ') : 'Keine Zitate mehr übrig.';
+  const text = z ? z.lines.map((l) => (z.lines.length > 1 ? `${l.who.split(' ')[0]}: ` : '') + l.text).join(' / ') : 'Keine Sprüche mehr übrig.';
   const who = z ? (z.lines.length === 1 ? z.lines[0].who : [...new Set(z.lines.map((l) => l.who))].join(' & ')) : '';
-  return `<h3>Zitat des Tages</h3>
+  const on = state.cfg.features?.quotes !== false;
+  return `<div class="dev-head-switch"><h3>Spruch des Tages</h3>
+      <label class="switch"><input type="checkbox" data-quote-switch ${on ? 'checked' : ''} aria-label="Spruch des Tages anzeigen"><span></span></label></div>
+    <p class="muted small">${on ? 'Wird oben auf der Hauptseite angezeigt.' : 'Ausgeschaltet – niemand sieht einen Spruch.'}</p>
     <blockquote class="dev-quote">${esc(text)}${who ? `<br><em>${esc(who)} – ${esc(z.source)}</em>` : ''}</blockquote>
     <div class="actions left">
-      <button type="button" class="btn small" data-quote-next ${z ? '' : 'disabled'}>Nächstes Zitat</button>
+      <button type="button" class="btn small" data-quote-next ${z ? '' : 'disabled'}>Nächster Spruch</button>
       <button type="button" class="btn small ghost danger" data-quote-hide ${z ? '' : 'disabled'}>Nie wieder zeigen</button>
       ${hiddenCount ? `<button type="button" class="btn small ghost" data-quote-unhide>Alle ${hiddenCount} ausgeblendeten wieder einblenden</button>` : ''}
     </div>
-    <p class="muted small">Gilt sofort für alle im Raum. ${activeQuotes().length} von ${ZITATE.length} Zitaten aktiv.</p>`;
+    <p class="muted small">Gilt sofort für alle im Raum. ${activeQuotes().length} von ${ZITATE.length} Sprüchen aktiv.</p>`;
 }
 function bindDevQuote(root) {
   const sec = root.querySelector('#dev-quote');
@@ -1326,12 +1378,29 @@ function bindDevQuote(root) {
       toast('Nicht gespeichert: ' + err.message);
     }
   };
-  sec.querySelector('[data-quote-next]')?.addEventListener('click', () => save((q) => (q.offset = (Number(q.offset) || 0) + 1), 'Nächstes Zitat'));
+  sec.querySelector('[data-quote-switch]').addEventListener('change', async (e) => {
+    const next = { ...state.cfg, features: { ...state.cfg.features, quotes: e.target.checked } };
+    try {
+      await db.saveConfig(room(), next);
+      state.cfg = deepMerge(CFG_DEFAULT, next);
+      if (DRAFT) DRAFT.features = { ...DRAFT.features, quotes: e.target.checked };
+      LS.set('552.cfg', JSON.stringify(state.cfg));
+      LS.set('552.quoteClosed', null);
+      renderQuote();
+      sec.innerHTML = devQuoteHtml();
+      bindDevQuote(root);
+      toast(e.target.checked ? 'Spruch des Tages ist an' : 'Spruch des Tages ist aus');
+    } catch (err) {
+      e.target.checked = !e.target.checked;
+      toast('Nicht gespeichert: ' + err.message);
+    }
+  });
+  sec.querySelector('[data-quote-next]')?.addEventListener('click', () => save((q) => (q.offset = (Number(q.offset) || 0) + 1), 'Nächster Spruch'));
   sec.querySelector('[data-quote-hide]')?.addEventListener('click', () => {
     const z = quoteOfDay(state.today);
-    if (z) save((q) => (q.hidden = [...new Set([...(q.hidden || []), quoteId(z)])]), 'Zitat ausgeblendet');
+    if (z) save((q) => (q.hidden = [...new Set([...(q.hidden || []), quoteId(z)])]), 'Spruch ausgeblendet');
   });
-  sec.querySelector('[data-quote-unhide]')?.addEventListener('click', () => save((q) => (q.hidden = []), 'Alle Zitate wieder aktiv'));
+  sec.querySelector('[data-quote-unhide]')?.addEventListener('click', () => save((q) => (q.hidden = []), 'Alle Sprüche wieder aktiv'));
 }
 
 function openDev() {
@@ -1402,7 +1471,6 @@ function renderDev() {
         ${check('d_f_overview', d.features.overview, 'Wochenüberblick')}
         ${check('d_f_bridge', d.features.bridge, 'Brückentag-Hinweise')}
         ${check('d_f_dogs', d.features.dogs, 'Hundekörbchen neben Julia (Hazel & Koko)')}
-        ${check('d_f_quotes', d.features.quotes, 'Zitat des Tages (Stromberg & The Office)')}
       </section>
       <section class="dev-sec">
         <h3>Zusatz-Status (Tisch grün/rot gestreift)</h3>
@@ -1538,7 +1606,7 @@ function devCollect() {
     overview: v('d_f_overview').checked,
     bridge: v('d_f_bridge').checked,
     dogs: v('d_f_dogs').checked,
-    quotes: v('d_f_quotes').checked,
+    quotes: DRAFT.features?.quotes !== false,
   };
   DRAFT.pin = v('d_pin').value.trim() || '0552';
   DRAFT.whatsapp = v('d_whatsapp').value.trim();
@@ -1661,7 +1729,7 @@ function describeLog(e, nameOf) {
     case 'z552_roomconfig': {
       const a = o.config || {};
       const b = n.config || {};
-      const names = { start: 'Start-Störer', vac: 'Urlaubs-Störer', features: 'Funktionen', theme: 'Design', pin: 'PIN', whatsapp: 'WhatsApp-Link', kreditnext: 'Zusatz-Status', quotes: 'Zitat des Tages', push: 'Push-Mitteilungen', scene: 'Szenario' };
+      const names = { start: 'Start-Störer', vac: 'Urlaubs-Störer', features: 'Funktionen', theme: 'Design', pin: 'PIN', whatsapp: 'WhatsApp-Link', kreditnext: 'Zusatz-Status', quotes: 'Spruch des Tages', push: 'Push-Mitteilungen', scene: 'Szenario' };
       const changed = Object.keys({ ...a, ...b })
         .filter((k) => names[k] && JSON.stringify(a[k]) !== JSON.stringify(b[k]))
         .map((k) => names[k]);
