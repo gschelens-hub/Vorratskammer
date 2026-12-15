@@ -4,7 +4,7 @@ import worker, { morningRun } from '../push-worker/handler.js';
 import { bytesToB64url } from '../push-worker/webpush.js';
 
 // --- fake Supabase + push service --------------------------------------------------------
-function setup({ config = {}, overrides = [], plans = [], board = [], dogs = [] } = {}) {
+function setup({ config = {}, overrides = [], plans = [], board = [], dogs = [], nerve = [] } = {}) {
   const db = {
     z552_roomconfig: [{ room_id: 'R', config: { pin: '0552', push: { url: 'https://w.example', ...config } } }],
     z552_members: [{ id: 'j', room_id: 'R', name: 'Julia' }, { id: 'm', room_id: 'R', name: 'Marc' }],
@@ -12,7 +12,7 @@ function setup({ config = {}, overrides = [], plans = [], board = [], dogs = [] 
       { endpoint: 'https://push.example/j', room_id: 'R', member_id: 'j', p256dh: '', auth: '', prefs: { morning: true, notes: true, dogs: true } },
       { endpoint: 'https://push.example/m', room_id: 'R', member_id: 'm', p256dh: '', auth: '', prefs: { morning: true, notes: false, dogs: true } },
     ],
-    z552_plans: plans, z552_overrides: overrides, z552_board: board, z552_dogs: dogs,
+    z552_plans: plans, z552_overrides: overrides, z552_board: board, z552_dogs: dogs, z552_nerve: nerve,
   };
   const pushed = [];
   const upserts = [];
@@ -102,4 +102,21 @@ test('manual message needs the PIN; answer button writes the status with the per
 test('global switch off blocks note pushes', async () => {
   withKeys(setup({ config: { on: false }, board: [{ id: 'n', room_id: 'R', title: 'x', created_at: new Date().toISOString() }] }));
   assert.equal((await post('/notify', { room: 'R', kind: 'note' })).off, true);
+});
+
+test('nerve button: goes to everybody else, then 24 hours cooldown per person', async () => {
+  const s = withKeys(setup());
+  const r = await post('/notify', { room: 'R', kind: 'nerve', actor: 'j' });
+  assert.equal(r.sent, 1);
+  assert.deepEqual(s.pushed, ['m']);
+  assert.equal(s.upserts[0].table, 'z552_nerve');
+  assert.ok(Date.parse(r.until) - Date.now() > 23.9 * 3600e3);
+  s.db.z552_nerve.push(s.upserts[0].row); // fake DB does not store upserts
+  const again = await post('/notify', { room: 'R', kind: 'nerve', actor: 'j' });
+  assert.equal(again.cooldown, true);
+  assert.equal(again.until, r.until);
+  assert.equal((await post('/notify', { room: 'R', kind: 'nerve', actor: 'm' })).sent, 1); // Marc has his own cooldown
+  s.db.z552_nerve[0].last_at = new Date(Date.now() - 25 * 3600e3).toISOString();
+  assert.equal((await post('/notify', { room: 'R', kind: 'nerve', actor: 'j' })).sent, 1);
+  assert.equal((await post('/notify', { room: 'R', kind: 'nerve', actor: 'x' })).error, 'Unbekannte Person');
 });

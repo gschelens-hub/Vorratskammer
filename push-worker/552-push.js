@@ -139,7 +139,8 @@ function planned(personId, iso, plans) {
     split: am.status !== pm.status,
     note: am.note || pm.note,
     source: lead.source,
-    plan: lead.plan
+    plan: lead.plan,
+    motif: am.status === "vacation" && am.plan?.motif || pm.status === "vacation" && pm.plan?.motif || null
   };
 }
 
@@ -239,6 +240,7 @@ var DOG_NAMES = { hazel: "Hazel", koko: "Koko" };
 var STATUS_IDS = ["office", "mobile", "away", "kreditnext"];
 var PUSH_DEFAULT = { on: true, url: "", morning: true, morningTime: "08:30", notes: true, dogs: true };
 var FRESH_MS = 5 * 60 * 1e3;
+var NERVE_MS = 24 * 60 * 60 * 1e3;
 function sb(env) {
   const base = `${String(env.SUPABASE_URL).replace(/\/$/, "")}/rest/v1/`;
   const headers = { apikey: env.SUPABASE_KEY, Authorization: `Bearer ${env.SUPABASE_KEY}`, "Content-Type": "application/json" };
@@ -346,6 +348,20 @@ async function handle(request, env) {
       const name = DOG_NAMES[row.dog] || row.dog;
       const when = row.date === todayBerlin() ? "ist heute im B\xFCro" : `kommt am ${WEEKDAYS_LONG[weekday(row.date)]}, ${formatShort(row.date)} ins B\xFCro`;
       return json(await sendToRoom(env, room, { title: `\u{1F43E} ${name} ${when}`, body: "Das K\xF6rbchen ist reserviert.", kind: "dogs", tag: `dog-${row.date}`, url: "./" }, { kind: "dogs", exclude: body.actor }));
+    }
+    if (body.kind === "nerve") {
+      const actor = String(body.actor || "");
+      const [member] = await db.get(`z552_members?id=eq.${enc2(actor)}&room_id=eq.${enc2(room)}&select=id,name`);
+      if (!member) return json({ error: "Unbekannte Person" }, 400);
+      const [last] = await db.get(`z552_nerve?member_id=eq.${enc2(actor)}&select=last_at`);
+      const now = Date.now();
+      if (last && now - Date.parse(last.last_at) < NERVE_MS) {
+        return json({ sent: 0, cooldown: true, until: new Date(Date.parse(last.last_at) + NERVE_MS).toISOString() });
+      }
+      const at = new Date(now).toISOString();
+      await db.upsert("z552_nerve", { member_id: actor, room_id: room, last_at: at }, "member_id");
+      const result = await sendToRoom(env, room, { title: "\u{1F624} Genervt!", body: `Du wurdest von ${member.name} genervt.`, kind: "nerve", tag: `nerve-${actor}-${now}`, url: "./" }, { exclude: actor });
+      return json({ ...result, until: new Date(now + NERVE_MS).toISOString() });
     }
     return json({ error: "Unbekannte Art" }, 400);
   }

@@ -40,3 +40,7 @@
 - Spruch des Tages: 83 eigene, böse bis lustige Sprüche im Stil eines demotivierenden Tischkalenders ersetzen die Serien-Zitate.
 - Spruch des Tages im Entwicklermenü per Schalter an/aus (gilt sofort für alle im Raum).
 - Notizen aus der Planung lassen sich in der Tischansicht ändern; Rückfrage: nur dieser Tag oder der ganze Eintrag.
+
+## Erledigt (v24, 15.12.2026)
+
+- „Nerven“-Button ganz unten im Zimmer: schickt allen anderen „Du wurdest von … genervt.“; einmal pro Person alle 24 Stunden, Countdown klein am Button; im Entwicklermenü abschaltbar – braucht `supabase/update-v11.sql` und den neu eingespielten Push-Worker.

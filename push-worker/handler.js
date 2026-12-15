@@ -1,5 +1,5 @@
 // 552 – Push-Zentrale (Cloudflare Worker).
-// Sends: morning reminder (cron), new pinboard note, dog in the basket, manual messages from the developer menu.
+// Sends: morning reminder (cron), new pinboard note, dog in the basket, "Nerven" button, manual messages from the developer menu.
 // Build a single file for the Cloudflare dashboard with: ./scripts/make-push-worker.sh
 import { formatShort, planned, todayBerlin, weekday, WEEKDAYS_LONG, holidayName } from '../app/logic.js';
 import { sendPush } from './webpush.js';
@@ -14,6 +14,7 @@ const DOG_NAMES = { hazel: 'Hazel', koko: 'Koko' };
 const STATUS_IDS = ['office', 'mobile', 'away', 'kreditnext'];
 const PUSH_DEFAULT = { on: true, url: '', morning: true, morningTime: '08:30', notes: true, dogs: true };
 const FRESH_MS = 5 * 60 * 1000; // only announce things created in the last 5 minutes
+export const NERVE_MS = 24 * 60 * 60 * 1000; // "Nerven" button: once per person every 24 hours
 
 function sb(env) {
   const base = `${String(env.SUPABASE_URL).replace(/\/$/, '')}/rest/v1/`;
@@ -133,6 +134,20 @@ async function handle(request, env) {
       const name = DOG_NAMES[row.dog] || row.dog;
       const when = row.date === todayBerlin() ? 'ist heute im Büro' : `kommt am ${WEEKDAYS_LONG[weekday(row.date)]}, ${formatShort(row.date)} ins Büro`;
       return json(await sendToRoom(env, room, { title: `🐾 ${name} ${when}`, body: 'Das Körbchen ist reserviert.', kind: 'dogs', tag: `dog-${row.date}`, url: './' }, { kind: 'dogs', exclude: body.actor }));
+    }
+    if (body.kind === 'nerve') {
+      const actor = String(body.actor || '');
+      const [member] = await db.get(`z552_members?id=eq.${enc(actor)}&room_id=eq.${enc(room)}&select=id,name`);
+      if (!member) return json({ error: 'Unbekannte Person' }, 400);
+      const [last] = await db.get(`z552_nerve?member_id=eq.${enc(actor)}&select=last_at`);
+      const now = Date.now();
+      if (last && now - Date.parse(last.last_at) < NERVE_MS) {
+        return json({ sent: 0, cooldown: true, until: new Date(Date.parse(last.last_at) + NERVE_MS).toISOString() });
+      }
+      const at = new Date(now).toISOString();
+      await db.upsert('z552_nerve', { member_id: actor, room_id: room, last_at: at }, 'member_id');
+      const result = await sendToRoom(env, room, { title: '😤 Genervt!', body: `Du wurdest von ${member.name} genervt.`, kind: 'nerve', tag: `nerve-${actor}-${now}`, url: './' }, { exclude: actor });
+      return json({ ...result, until: new Date(now + NERVE_MS).toISOString() });
     }
     return json({ error: 'Unbekannte Art' }, 400);
   }

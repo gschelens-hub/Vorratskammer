@@ -148,6 +148,7 @@ function render() {
     renderRoom();
     renderBoard();
     renderOverview();
+    renderNerve();
   } else {
     renderPlan();
   }
@@ -1247,7 +1248,7 @@ const CFG_DEFAULT = {
   scene: 'normal', // decoration in the room, see scenes.js
   whatsapp: '', // invite link of the group chat, e.g. https://chat.whatsapp.com/AbC123
   theme: 'auto', // auto | light | dark
-  features: { board: true, guests: true, overview: true, bridge: true, dogs: false, quotes: true },
+  features: { board: true, guests: true, overview: true, bridge: true, dogs: false, quotes: true, nerve: true },
   start: { on: false, title: 'Guten Morgen, Zimmer 552!', btn: "Los geht's", img: '', imgPath: '', freq: 'daily', from: '', to: '' },
   vac: { on: false, title: 'Urlaub ist eingetragen!', btn: 'Geil!', img: '', imgPath: '', random: false, sprueche: SPRUECHE_DEFAULT.slice(), konfetti: true },
 };
@@ -1471,6 +1472,7 @@ function renderDev() {
         ${check('d_f_overview', d.features.overview, 'Wochenüberblick')}
         ${check('d_f_bridge', d.features.bridge, 'Brückentag-Hinweise')}
         ${check('d_f_dogs', d.features.dogs, 'Hundekörbchen neben Julia (Hazel & Koko)')}
+        ${check('d_f_nerve', d.features.nerve !== false, '„Nerven“-Button (Push an alle, einmal pro Person alle 24 Stunden)')}
       </section>
       <section class="dev-sec">
         <h3>Zusatz-Status (Tisch grün/rot gestreift)</h3>
@@ -1606,6 +1608,7 @@ function devCollect() {
     overview: v('d_f_overview').checked,
     bridge: v('d_f_bridge').checked,
     dogs: v('d_f_dogs').checked,
+    nerve: v('d_f_nerve').checked,
     quotes: DRAFT.features?.quotes !== false,
   };
   DRAFT.pin = v('d_pin').value.trim() || '0552';
@@ -1810,6 +1813,86 @@ async function openLog() {
       draw(root);
     },
   );
+}
+
+// ---------- "Nerven" button ----------
+const NERVE_MS = 24 * 60 * 60 * 1000;
+const nerve = { member: null, until: 0, busy: false, timer: null };
+
+const nerveOn = () => feature('nerve') && (isDemo || (pushCfg().on && Boolean(pushCfg().url)));
+
+/** Countdown text, e.g. "23:59:12". */
+function nerveLeft(ms) {
+  const t = Math.max(0, Math.ceil(ms / 1000));
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${Math.floor(t / 3600)}:${pad(Math.floor((t % 3600) / 60))}:${pad(t % 60)}`;
+}
+
+function renderNerve() {
+  const wrap = $('#nerve-wrap');
+  const on = nerveOn() && Boolean(me());
+  wrap.hidden = !on;
+  if (!on) return;
+  const mid = me().id;
+  if (nerve.member !== mid) {
+    // load once per person: when did they last press it?
+    nerve.member = mid;
+    nerve.until = 0;
+    db.getNerve(room(), mid)
+      .then((at) => {
+        if (nerve.member !== mid) return;
+        nerve.until = at ? Date.parse(at) + NERVE_MS : 0;
+        paintNerve();
+      })
+      .catch(() => {});
+  }
+  paintNerve();
+}
+
+function paintNerve() {
+  const btn = $('#nerve');
+  const cd = $('#nerve-cd');
+  const left = nerve.until - Date.now();
+  const cooling = left > 0;
+  btn.disabled = cooling || nerve.busy;
+  btn.classList.toggle('cooling', cooling);
+  cd.hidden = !cooling;
+  if (cooling) cd.textContent = nerveLeft(left);
+  btn.setAttribute('aria-label', cooling ? `Nerven wieder möglich in ${nerveLeft(left)}` : 'Alle nerven: schickt eine Push-Mitteilung an alle');
+  clearTimeout(nerve.timer);
+  if (cooling && !$('#nerve-wrap').hidden) nerve.timer = setTimeout(paintNerve, 1000 - (Date.now() % 1000) + 5);
+}
+
+async function sendNerve() {
+  const m = me();
+  if (!m || nerve.busy || nerve.until > Date.now()) return;
+  nerve.busy = true;
+  paintNerve();
+  try {
+    if (isDemo) {
+      const at = new Date().toISOString();
+      await db.setNerve(room(), m.id, at);
+      nerve.until = Date.parse(at) + NERVE_MS;
+      toast('Demo: Alle wurden genervt 😈 (ohne Push)');
+      return;
+    }
+    const res = await fetch(pushBase(pushCfg().url) + '/notify', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ room: room(), kind: 'nerve', actor: m.id }),
+    });
+    const r = await res.json().catch(() => ({}));
+    if (r.until) nerve.until = Date.parse(r.until);
+    if (r.cooldown) toast('Du hast heute schon genervt. Geduld!');
+    else if (r.off) toast('Push-Mitteilungen sind für den Raum ausgeschaltet.');
+    else if (!res.ok || r.error) toast('Nerven ging nicht: ' + (r.error || res.status) + (/z552_nerve/.test(r.error || '') ? ' (Datenbank-Update v11 fehlt)' : ''));
+    else toast(r.sent ? `Alle wurden genervt 😈 (${r.sent} ${r.sent === 1 ? 'Handy' : 'Handys'})` : 'Genervt – aber gerade hat niemand Push an. 🤷');
+  } catch {
+    toast('Nerven ging nicht: keine Verbindung zur Push-Zentrale');
+  } finally {
+    nerve.busy = false;
+    paintNerve();
+  }
 }
 
 // ---------- push notifications ----------
@@ -2233,6 +2316,7 @@ function bind() {
   $('#cal-prev').addEventListener('click', () => shiftWeek(-1));
   $('#cal-next').addEventListener('click', () => shiftWeek(1));
   $('#cal-today').addEventListener('click', goToday);
+  $('#nerve').addEventListener('click', sendNerve);
   $('#db-retry').addEventListener('click', () => (room() ? enterRoom() : location.reload()));
   $('#update-btn').addEventListener('click', applyUpdate);
 

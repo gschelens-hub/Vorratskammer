@@ -151,6 +151,13 @@ const live = {
   savePush: (room, row) => q(sb().from('z552_push').upsert({ ...row, room_id: room, updated_at: new Date().toISOString() }, { onConflict: 'endpoint' })),
   setPushPrefs: (endpoint, prefs) => q(sb().from('z552_push').update({ prefs, updated_at: new Date().toISOString() }).eq('endpoint', endpoint)),
   deletePush: (endpoint) => q(sb().from('z552_push').delete().eq('endpoint', endpoint)),
+  // "Nerven" button: when this person last pressed it (null = never / table missing)
+  async getNerve(room, memberId) {
+    const { data, error } = await sb().from('z552_nerve').select('last_at').eq('member_id', memberId).eq('room_id', room).limit(1);
+    if (error) return null;
+    return data?.[0]?.last_at || null;
+  },
+  setNerve: async () => {}, // written by the push centre
   async getLog(room, since) {
     const { data, error } = await sb()
       .from('z552_log')
@@ -349,6 +356,12 @@ const demo = {
   savePush: async () => {},
   setPushPrefs: async () => {},
   deletePush: async () => {},
+  getNerve: async (room, memberId) => demoDb().nerve?.[memberId] || null,
+  setNerve: async (room, memberId, at) => {
+    const d = demoDb();
+    d.nerve = { ...(d.nerve || {}), [memberId]: at };
+    demoSave(d);
+  },
   getLog: async (room, since) =>
     (demoDb().log || [])
       .filter((e) => e.room_id === room && e.at >= since)
