@@ -2,7 +2,7 @@
 
 ## Zurückgestellt
 
-- (derzeit nichts)
+- **Zeitraum in der Planung per Kalender wählen** (16.12.2026): statt zwei Eingabefeldern „von“/„bis“ einen Monatskalender zeigen; erster Klick = Beginn, zweiter Klick = Ende, Zeitraum dazwischen wird markiert.
 
 ## Erledigt (v12, 18.11.2026)
 
