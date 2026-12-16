@@ -146,6 +146,7 @@ function render() {
     renderPushHint();
     renderWeekbar();
     renderRoom();
+    paintScene();
     renderBoard();
     renderOverview();
     renderNerve();
@@ -348,6 +349,14 @@ function renderRoom() {
         })
         .join('')
     : '';
+}
+
+// ---------- scene (decoration) ----------
+function paintScene() {
+  const el = document.getElementById('scene');
+  if (!el || !state.cfg) return;
+  const c = state.cfg;
+  renderScene(el, c.scene, { name: member(c.birthday)?.name || '', dogs: c.features?.dogs === true });
 }
 
 // ---------- dog basket ----------
@@ -1246,6 +1255,7 @@ const CFG_DEFAULT = {
   quotes: { offset: 0, hidden: [] }, // quote of the day: skipped steps and quotes hidden for good
   push: { on: true, url: '', morning: true, morningTime: '08:30', notes: true, dogs: true },
   scene: 'normal', // decoration in the room, see scenes.js
+  birthday: null, // member id for the birthday scene
   whatsapp: '', // invite link of the group chat, e.g. https://chat.whatsapp.com/AbC123
   theme: 'auto', // auto | light | dark
   features: { board: true, guests: true, overview: true, bridge: true, dogs: false, quotes: true, nerve: true },
@@ -1294,7 +1304,7 @@ function applyConfig() {
   document.body.classList.toggle('no-bridge', !c.features.bridge);
   document.body.classList.toggle('no-guests', !c.features.guests);
   if (document.getElementById('basket')) renderBasket();
-  if (document.getElementById('scene') && $('#scene').dataset.scene !== (c.scene === 'normal' ? '' : c.scene)) renderScene($('#scene'), c.scene);
+  paintScene();
   const wa = $('#wa-link');
   const okLink = /^https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9]+/.test(c.whatsapp || '');
   wa.hidden = !okLink;
@@ -1435,6 +1445,7 @@ function renderDev() {
       <section class="dev-sec">
         <h3>Szenario</h3>
         <label>Deko im Zimmer (für alle)${sel('d_scene', d.scene || 'normal', Object.entries(SCENES).map(([k, v]) => [k, v.label]))}</label>
+        <label id="d_birthday_row"${SCENES[d.scene]?.person ? '' : ' hidden'}>Wer hat Geburtstag?${sel('d_birthday', d.birthday || state.data.members[0]?.id || '', state.data.members.map((m) => [m.id, esc(m.name)]))}</label>
         <p class="muted small">„Normal“ zeigt das Zimmer ohne Deko. Weitere Szenarien folgen.</p>
       </section>
       <section class="dev-sec" id="dev-push">${devPushHtml(d)}</section>
@@ -1516,6 +1527,7 @@ function renderDev() {
       $('#sheet').classList.add('wide');
       root.querySelector('[data-close]').addEventListener('click', closeSheet);
       root.querySelector('[data-save]').addEventListener('click', devSave);
+      root.querySelector('#d_scene').addEventListener('change', (e) => (root.querySelector('#d_birthday_row').hidden = !SCENES[e.target.value]?.person));
       root.querySelectorAll('[data-upload]').forEach((inp) => inp.addEventListener('change', () => devUpload(inp)));
       root.querySelectorAll('[data-clear-img]').forEach((b) =>
         b.addEventListener('click', () => {
@@ -1614,6 +1626,7 @@ function devCollect() {
   DRAFT.pin = v('d_pin').value.trim() || '0552';
   DRAFT.whatsapp = v('d_whatsapp').value.trim();
   DRAFT.scene = v('d_scene').value;
+  DRAFT.birthday = v('d_birthday')?.value || DRAFT.birthday || null;
   DRAFT.push = {
     on: v('d_push_on').checked,
     url: pushBase(v('d_push_url').value),
@@ -1732,7 +1745,7 @@ function describeLog(e, nameOf) {
     case 'z552_roomconfig': {
       const a = o.config || {};
       const b = n.config || {};
-      const names = { start: 'Start-Störer', vac: 'Urlaubs-Störer', features: 'Funktionen', theme: 'Design', pin: 'PIN', whatsapp: 'WhatsApp-Link', kreditnext: 'Zusatz-Status', quotes: 'Spruch des Tages', push: 'Push-Mitteilungen', scene: 'Szenario' };
+      const names = { start: 'Start-Störer', vac: 'Urlaubs-Störer', features: 'Funktionen', theme: 'Design', pin: 'PIN', whatsapp: 'WhatsApp-Link', kreditnext: 'Zusatz-Status', quotes: 'Spruch des Tages', push: 'Push-Mitteilungen', scene: 'Szenario', birthday: 'Geburtstagskind' };
       const changed = Object.keys({ ...a, ...b })
         .filter((k) => names[k] && JSON.stringify(a[k]) !== JSON.stringify(b[k]))
         .map((k) => names[k]);

@@ -2362,6 +2362,43 @@ main {
 :root[data-theme='dark'] .scene .wire {
   stroke: #6b705e;
 }
+/* birthday */
+.scene .bday-wire {
+  fill: none;
+  stroke: #6b4f3a;
+  stroke-width: 4;
+}
+.scene .bday-letter {
+  fill: #fff;
+  font: 900 27px 'Arial Black', Arial, sans-serif;
+  text-anchor: middle;
+}
+.scene .sway {
+  transform-origin: 50% 0;
+  animation: bday-sway var(--dur, 3s) ease-in-out var(--delay, 0s) infinite;
+}
+.scene .flame {
+  transform-origin: 50% 100%;
+  animation: bday-flame var(--dur, 0.6s) ease-in-out infinite alternate;
+}
+.scene .confetti {
+  opacity: 0.9;
+}
+.scene .cake {
+  /* scale around the plate, not around the bounding box */
+  transform-box: view-box;
+  transform-origin: 0 0;
+}
+@keyframes bday-sway {
+  50% {
+    transform: rotate(6deg);
+  }
+}
+@keyframes bday-flame {
+  to {
+    transform: scale(0.85, 1.12);
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .scene * {
     animation: none !important;

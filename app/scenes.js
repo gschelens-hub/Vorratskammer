@@ -77,18 +77,99 @@ function fir() {
     ${branches}${baubles}${star}</g>`;
 }
 
+// ---------- birthday: letter banner + cake ----------
+const PARTY = ['#ff4d6d', '#ffb703', '#3a86ff', '#2ec4b6', '#9b5de5', '#ff7f11'];
+const xmlEsc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+function letterBanner(name) {
+  const who = (String(name || '').trim().toUpperCase().slice(0, 12) || 'DIR') + '!';
+  const n = [...who].length;
+  const step = n <= 7 ? 45 : 38;
+  const end = 1530 + step * n;
+  const groups = [
+    ['ALLES GUTE', [[1005, 340], [1240, 440], [1475, 340]]],
+    [who, [[1530, 340], [(1530 + end) / 2, 340 + Math.min(90, step * n * 0.3)], [end, 340]]],
+  ];
+  let i = 0;
+  let out = '';
+  for (const [text, [a, b, c]] of groups) {
+    out += `<path d="M${a[0]} ${a[1]} Q${b[0]} ${b[1]} ${c[0]} ${c[1]}" class="bday-wire"/>`;
+    const chars = [...text];
+    const pts = curvePoints(a, b, c, chars.length);
+    chars.forEach((ch, k) => {
+      if (ch === ' ') return;
+      const [x, y] = pts[k];
+      const col = PARTY[i++ % PARTY.length];
+      out += `<g class="sway" style="--dur:${(2 + rand() * 2).toFixed(2)}s;--delay:${(-rand() * 3).toFixed(2)}s">
+        <path d="M${x - 20} ${y - 4} h40 v44 l-20 11 l-20 -11Z" fill="${col}"/>
+        <text x="${x.toFixed(1)}" y="${(y + 30).toFixed(1)}" class="bday-letter">${xmlEsc(ch)}</text></g>`;
+    });
+  }
+  return out;
+}
+
+/** Three-tier cake, (x, bottom) = centre of the plate. */
+function cake(x, bottom, scale = 1) {
+  const tiers = [
+    [220, 90, '#ffd6e0', '#ff8fab'],
+    [170, 80, '#fff1c1', '#ffb703'],
+    [120, 70, '#d8f3ff', '#3a86ff'],
+  ];
+  let y = 0;
+  let s = `<ellipse cx="0" cy="6" rx="150" ry="18" fill="#000" opacity=".12"/><rect x="-140" y="-10" width="280" height="14" rx="7" fill="#d9d4cc"/>`;
+  for (const [w, h, fill, icing] of tiers) {
+    y -= h;
+    const drips = Array.from({ length: 8 }, () => `q${w / 16} 22 ${w / 8} 0`).join(' ');
+    s += `<rect x="${-w / 2}" y="${y}" width="${w}" height="${h}" rx="10" fill="${fill}"/>
+      <path d="M${-w / 2} ${y + 14} ${drips} V${y + 6} a6 6 0 0 0 -6 -6 H${-w / 2 + 6} a6 6 0 0 0 -6 6Z" fill="${icing}"/>`;
+  }
+  [-40, -14, 12, 38].forEach((cx, k) => {
+    s += `<rect x="${cx - 5}" y="${y - 46}" width="10" height="46" rx="3" fill="${PARTY[k]}"/>
+      <rect x="${cx - 5}" y="${y - 40}" width="10" height="5" fill="#fff" opacity=".6"/><rect x="${cx - 5}" y="${y - 26}" width="10" height="5" fill="#fff" opacity=".6"/>
+      <g class="flame" style="--dur:${(0.5 + rand() * 0.4).toFixed(2)}s"><circle cx="${cx}" cy="${y - 62}" r="18" fill="#ffd166" opacity=".3"/>
+      <path d="M${cx} ${y - 78} q12 14 0 24 q-12 -10 0 -24z" fill="#ff9f1c"/><path d="M${cx} ${y - 68} q5 7 0 12 q-5 -5 0 -12z" fill="#fff3b0"/></g>`;
+  });
+  return `<g class="cake" transform="translate(${x} ${bottom}) scale(${scale})">${s}</g>`;
+}
+
+function confetti(x0, y0, x1, y1, n) {
+  let s = '';
+  for (let i = 0; i < n; i++) {
+    const x = (x0 + rand() * (x1 - x0)).toFixed(1);
+    const y = (y0 + rand() * (y1 - y0)).toFixed(1);
+    const c = PARTY[i % PARTY.length];
+    s += i % 3
+      ? `<rect x="${x}" y="${y}" width="16" height="7" rx="2" fill="${c}" transform="rotate(${(rand() * 360) | 0} ${+x + 8} ${+y + 3})"/>`
+      : `<circle cx="${x}" cy="${y}" r="5" fill="${c}"/>`;
+  }
+  return `<g class="confetti">${s}</g>`;
+}
+
+function birthday({ name, dogs } = {}) {
+  seed = 9;
+  // the dog basket sits in the free corner top left, then the cake moves between the two lower chairs
+  const party = dogs
+    ? cake(1590, 1334, 0.6) + confetti(1420, 1125, 1760, 1340, 12)
+    : cake(1300, 820) + confetti(1020, 520, 1580, 860, 24);
+  return `<g class="birthday">${letterBanner(name)}${party}</g>`;
+}
+
 export const SCENES = {
   normal: { label: 'Normal', svg: () => '' },
   lights: { label: 'Lichterkette mit Tanne', svg: () => garland() + fir() },
+  birthday: { label: 'Geburtstag (Torte & Banner)', person: true, svg: birthday },
 };
 
-/** Draws the chosen scene over the furniture (or removes it). */
-export function renderScene(el, name) {
+/** Draws the chosen scene over the furniture (or removes it). opts: { name, dogs } for the birthday scene. */
+export function renderScene(el, name, opts = {}) {
   const scene = SCENES[name] || SCENES.normal;
-  const markup = scene.svg();
+  const key = scene.person ? `${name}|${opts.name || ''}|${opts.dogs ? 1 : 0}` : name;
+  if (el.dataset.key === key) return; // unchanged: keep the animations running
+  const markup = scene.svg(opts);
   // <svg> has no .hidden property, so toggle the attribute itself
   if (markup) el.removeAttribute('hidden');
   else el.setAttribute('hidden', '');
   el.innerHTML = markup;
   el.dataset.scene = markup ? name : '';
+  el.dataset.key = key;
 }

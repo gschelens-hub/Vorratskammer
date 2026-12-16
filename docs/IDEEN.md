@@ -2,7 +2,6 @@
 
 ## Zurückgestellt
 
-- **Szenario „Geburtstag“** (16.12.2026): Deko im Zimmer am Geburtstag einer Person (evtl. automatisch über ein Geburtsdatum je Person). Entwürfe in `design/geburtstag/`: A Wimpelkette + Ballontraube + Konfetti, B Torte mit flackernden Kerzen + Buchstaben-Banner „ALLES GUTE JULIA!“, C Tisch als Geschenk verpackt + Partyhut auf dem Stuhl + Geschenke mit Ballons.
 - **Zeitraum in der Planung per Kalender wählen** (16.12.2026): statt zwei Eingabefeldern „von“/„bis“ einen Monatskalender zeigen; erster Klick = Beginn, zweiter Klick = Ende, Zeitraum dazwischen wird markiert.
 
 ## Erledigt (v12, 18.11.2026)
@@ -45,3 +44,7 @@
 ## Erledigt (v24, 15.12.2026)
 
 - „Nerven“-Button ganz unten im Zimmer: schickt allen anderen „Du wurdest von … genervt.“; einmal pro Person alle 24 Stunden, Countdown klein am Button; im Entwicklermenü abschaltbar – braucht `supabase/update-v11.sql` und den neu eingespielten Push-Worker.
+
+## Erledigt (v25, 16.12.2026)
+
+- Szenario „Geburtstag“ (Entwurf B): Buchstaben-Banner „ALLES GUTE {NAME}!“ und Torte mit flackernden Kerzen; Geburtstagskind wird im Entwicklermenü gewählt. Ist das Hundekörbchen an, steht die Torte unten zwischen den Stühlen. Entwürfe in `design/geburtstag/`.
